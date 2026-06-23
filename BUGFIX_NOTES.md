@@ -63,19 +63,20 @@ Modified the request interceptor in client.ts to set `Bearer ${accessToken}` (ad
 
 ## BUG-03
 
-**Symptom:** _See `BUGS.md` (BUG-03)._
+**Symptom:** _After ~15 minutes the app logs me out instead of refreshing._
 
 ### Root cause
-TODO
+In client.ts inside the response interceptor's 401 error handler, the code starts the token refresh promise via `await getOrStartRefresh()`, but then incorrectly re-applies the expired token `tokenBeforeRefresh` to the retried request's Authorization header instead of the new token returned by the refresh call. This makes the retried request fail with 401 again, leading to an immediate local session clearance and logout.
 
 ### Applied fix
-TODO
+Modified the response interceptor in client.ts to capture the newly generated access token returned by `await getOrStartRefresh()` and set it as the Authorization header for the retried request.
 
 ### AI-assisted vs hand-written split
-TODO
+- Investigation: AI-assisted — analyzed the 401 catch block and noticed tokenBeforeRefresh was being re-applied to the retried request's headers.
+- Fix: AI-assisted — generated the code to store the return value of getOrStartRefresh() and apply it to originalRequest.headers.
 
 ### Commit reference
-TODO _(e.g. `fix(...): ... (BUG-03)`)_
+`fix(api): apply refreshed access token to retried requests (BUG-03)`
 
 ---
 
