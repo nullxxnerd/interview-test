@@ -282,7 +282,7 @@ function getOrStartRefresh(): Promise<string> {
 apiClient.interceptors.request.use((config) => {
   const { accessToken } = useAuthStore.getState();
   if (accessToken) {
-    config.headers.set('Authorization', `Bearer${accessToken}`);
+    config.headers.set('Authorization', `Bearer ${accessToken}`);
   }
   return config;
 });
@@ -314,7 +314,7 @@ apiClient.interceptors.response.use(
 
     try {
       const newAccessToken = await getOrStartRefresh();
-      originalRequest.headers.set('Authorization', `Bearer${tokenBeforeRefresh}`);
+      originalRequest.headers.set('Authorization', `Bearer ${newAccessToken}`);
       return await apiClient.request(originalRequest);
     } catch (refreshError) {
       // Refresh failed: drop the session so the app returns to sign-in.

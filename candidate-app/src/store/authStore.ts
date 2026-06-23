@@ -16,6 +16,7 @@
  */
 
 import { create } from 'zustand';
+import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
 import type { AuthState, AuthUser } from '../api/types';
@@ -73,16 +74,48 @@ export type AuthStore = AuthState & AuthActions;
 // Persistence helpers
 // ---------------------------------------------------------------------------
 
+const isWeb = Platform.OS === 'web';
+
+const setSecureItem = async (key: string, value: string): Promise<void> => {
+  if (isWeb) {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(key, value);
+    }
+  } else {
+    await SecureStore.setItemAsync(key, value);
+  }
+};
+
+const getSecureItem = async (key: string): Promise<string | null> => {
+  if (isWeb) {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage.getItem(key);
+    }
+    return null;
+  }
+  return await SecureStore.getItemAsync(key);
+};
+
+const deleteSecureItem = async (key: string): Promise<void> => {
+  if (isWeb) {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(key);
+    }
+  } else {
+    await SecureStore.deleteItemAsync(key);
+  }
+};
+
 /**
  * Write a single credential to secure storage, or delete the key when the value
  * is null/undefined. Keeps storage in sync with the in-memory state.
  */
 async function persistItem(key: string, value: string | null | undefined): Promise<void> {
   if (value == null) {
-    await SecureStore.deleteItemAsync(key);
+    await deleteSecureItem(key);
     return;
   }
-  await SecureStore.setItemAsync(key, value);
+  await setSecureItem(key, value);
 }
 
 /** Safely parse a persisted user JSON string back into an {@link AuthUser}. */
@@ -117,6 +150,12 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
   // --- actions ---
   setSession: async ({ accessToken, refreshToken, user }) => {
+    await Promise.all([
+      persistItem(ACCESS_TOKEN_KEY, accessToken),
+      persistItem(REFRESH_TOKEN_KEY, refreshToken),
+      persistItem(USER_KEY, JSON.stringify(user)),
+    ]);
+
     // Flip the in-memory session state so the navigator switches to the
     // authenticated stack immediately after verify-otp succeeds.
     set({
@@ -136,9 +175,9 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
   clearSession: async () => {
     await Promise.all([
-      SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY),
-      SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY),
-      SecureStore.deleteItemAsync(USER_KEY),
+      deleteSecureItem(ACCESS_TOKEN_KEY),
+      deleteSecureItem(REFRESH_TOKEN_KEY),
+      deleteSecureItem(USER_KEY),
     ]);
 
     set({
@@ -151,9 +190,9 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
   hydrate: async () => {
     const [accessToken, refreshToken, userRaw] = await Promise.all([
-      SecureStore.getItemAsync(ACCESS_TOKEN_KEY),
-      SecureStore.getItemAsync(REFRESH_TOKEN_KEY),
-      SecureStore.getItemAsync(USER_KEY),
+      getSecureItem(ACCESS_TOKEN_KEY),
+      getSecureItem(REFRESH_TOKEN_KEY),
+      getSecureItem(USER_KEY),
     ]);
 
     // A session is restorable only when both tokens are present. The access
