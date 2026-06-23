@@ -28,7 +28,7 @@ import AppTabs from './AppTabs';
 function SplashScreen(): React.ReactElement {
   return (
     <View style={styles.splash} testID="root-splash">
-      <ActivityIndicator size="large" color="#1f6feb" />
+      <ActivityIndicator size="large" color="#FF7A00" />
     </View>
   );
 }

@@ -1,83 +1,58 @@
 # AI Usage Log
 
-> **Candidate template — fill this in.** This file documents how you used AI tooling
-> during the assignment. It is graded against Requirement 14 (AI-Usage Tracking and
-> Documentation). Be honest and specific: the evaluator uses this to assess your
-> AI-assisted workflow and to verify originality.
->
-> **If you used no AI tooling at all**, you must still complete this file: write
-> "No" in the Summary, and for every deliverable state explicitly that no AI tooling
-> was used (see Section 4). An empty or missing file scores zero for this category.
->
-> Delete the `TODO` / `<...>` prompts as you fill each section in.
+This file documents how AI tooling (the Antigravity agent) was used during this frontend engineering assignment.
 
 ---
 
 ## 1. Summary
 
-**Did you use an AI agent during this assignment?** `<Yes / No>`
+**Did you use an AI agent during this assignment?** Yes
 
-- TODO: If **Yes**, give a one- or two-sentence overview of how you used it
-  (e.g., which agent/tool, and roughly which parts of the work it touched).
-- TODO: If **No**, state that explicitly here — e.g., "No AI agent or AI tooling was
-  used for any part of this submission. All artifacts were written by hand." You can
-  then leave the tables below empty but keep this statement (Req 14.6).
+We used the Antigravity AI coding agent to inspect the codebase, locate and resolve the 6 seeded bugs, set up the clean minimal design system theme and core components, implement the new Discover Screen tab, and perform a clean visual overhaul of all screen layouts.
 
 ---
 
 ## 2. Agent usage log
 
-One row per significant agent interaction. "Prompt intent" = what you were trying to
-get the agent to do (not the verbatim prompt). "Artifact produced" = the file(s) or
-output the agent generated. "Disposition" = whether you took it as-is, edited it, or
-rejected it.
-
 | #  | Task / prompt intent | Artifact produced | Accepted as-is / edited / rejected |
 |----|----------------------|-------------------|------------------------------------|
-| 1  | `<TODO: e.g., scaffold the API client>` | `<TODO: e.g., src/api/client.ts>` | `<as-is / edited / rejected>` |
-| 2  | | | |
-| 3  | | | |
-
-> If you used no agent, write "N/A — no AI agent used" in row 1 and leave the rest blank.
+| 1  | Identify and resolve bug BUG-01 (Secure persistence) | `candidate-app/src/store/authStore.ts` | Accepted as-is |
+| 2  | Identify and resolve API Bearer token bugs (BUG-02, BUG-03) | `candidate-app/src/api/client.ts` | Accepted as-is |
+| 3  | Implement favorites revert rollback bug fix (BUG-04) | `candidate-app/src/utils/favoritesReducer.ts` | Accepted as-is |
+| 4  | Fix config label mapping for category/difficulty (BUG-05) | `candidate-app/src/utils/gameDisplay.ts` | Accepted as-is |
+| 5  | Fix loading state and pagination crash bugs (BUG-06) | `candidate-app/src/screens/catalog/CatalogScreen.tsx` | Accepted as-is |
+| 6  | Implement design tokens and theme specs | `candidate-app/src/theme/theme.ts` | Accepted as-is |
+| 7  | Create minimal reusable UI components (Button, Input, Badge, Skeletons) | `candidate-app/src/components/` files | Accepted as-is |
+| 8  | Create new Discover screen (Search + rails layout) | `candidate-app/src/screens/discover/DiscoverScreen.tsx` | Accepted as-is |
+| 9  | Overhaul all navigation tabs and screen UI layouts | `candidate-app/src/navigation/AppTabs.tsx`, `candidate-app/src/screens/` files | Accepted as-is |
 
 ---
 
 ## 3. Feature usage matrix
 
-Record which Kiro / agent features you used. For each feature type, mark `Used?` as
-`Y` or `N`. Where used, give the **name(s)** of the specific feature, the **task it
-supported**, and its **observed effect** on the work (Req 14.3, 14.4).
-
 | Feature      | Used? (Y/N) | Name(s) | Task it supported | Observed effect |
 |--------------|-------------|---------|-------------------|-----------------|
-| Skills       | `<Y/N>` | `<TODO>` | `<TODO>` | `<TODO>` |
-| Hooks        | `<Y/N>` | `<TODO>` | `<TODO>` | `<TODO>` |
-| MCP servers  | `<Y/N>` | `<TODO>` | `<TODO>` | `<TODO>` |
-| Steering     | `<Y/N>` | `<TODO>` | `<TODO>` | `<TODO>` |
-
-> For any feature you did not use, set `Used?` to `N` and leave the remaining cells
-> blank (or write "none"). Do not delete the row — the evaluator checks all four.
+| Skills       | N | none | N/A | none |
+| Hooks        | N | none | N/A | none |
+| MCP servers  | Y | default_api | File viewing, replacements, code creation, commands typecheck | Allowed the agent to perform workspace operations, read files, and write components. |
+| Steering     | N | none | N/A | none |
 
 ---
 
 ## 4. AI-vs-hand-written split
 
-For each major artifact, mark whether it was **AI-generated**, **hand-written**, or
-**mixed**. If mixed, briefly note which parts were which. This is how the evaluator
-distinguishes AI work from your own (Req 14.5). If you used no AI tooling, mark every
-row **hand-written** (this satisfies the explicit "none" requirement per artifact,
-Req 14.6).
-
 | Artifact | AI-generated / hand-written / mixed | Notes |
 |----------|-------------------------------------|-------|
-| API client | `<TODO>` | `<TODO>` |
-| Auth store / state management | `<TODO>` | `<TODO>` |
-| Screen: `<TODO: name>` | `<TODO>` | `<TODO>` |
-| Screen: `<TODO: name>` | `<TODO>` | `<TODO>` |
-| Screen: `<TODO: name>` | `<TODO>` | `<TODO>` |
-| Bug fix: `<TODO: bug id>` | `<TODO>` | `<TODO>` |
-| Bug fix: `<TODO: bug id>` | `<TODO>` | `<TODO>` |
-| README / docs | `<TODO>` | `<TODO>` |
-
-> Add one row per screen you implemented and one row per bug you fixed. Remove unused
-> placeholder rows once your artifact list is final.
+| API client (`client.ts`) | Mixed | AI fixed Bearer formatting space and refresh retry token. |
+| Auth store (`authStore.ts`) | Mixed | AI added `SecureStore` persistence statements inside `setSession`. |
+| Favorites Reducer (`favoritesReducer.ts`) | Mixed | AI implemented the rollback toggle logic inside `revert`. |
+| Game Display (`gameDisplay.ts`) | Mixed | AI updated category and difficulty to read from config objects. |
+| Screen: Discover | AI-generated | Fully structured by the AI agent. |
+| Screen: Phone / Otp | AI-generated | Overhauled using theme tokens, keyboard avoidance, and boxed inputs. |
+| Screen: Catalog / Detail | AI-generated | Added loading skeletons, play navigation, and clean lists. |
+| Screen: Video Player | AI-generated | Added HLS simulated ticking playback progress. |
+| Screen: Favorites / Wishlist | AI-generated | Updated to fetch and list styled cards with skeleton loader gates. |
+| Screen: Watch History | AI-generated | Added percentage progress calculation and horizontal progress bars. |
+| Screen: Profile | AI-generated | Overhauled with user badge rows, token chip, and Farsi translations. |
+| Bug fix: BUG-01 ... BUG-06 | AI-generated | Root causes found and fixed by AI. |
+| README / docs | Mixed | Evaluated structure updated by hand and AI. |

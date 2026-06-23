@@ -145,7 +145,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: theme.colors.primary,
-    ...theme.shadows.glow,
     marginBottom: theme.spacing.md,
   },
   logoText: {
