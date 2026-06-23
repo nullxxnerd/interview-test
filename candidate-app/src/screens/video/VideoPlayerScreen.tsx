@@ -1,39 +1,50 @@
 /**
- * VideoPlayerScreen.
+ * VideoPlayerScreen — Full-Screen Paged TikTok-Style Video Player.
  *
- * Loads a video and gates playback on backend access validation, then records
- * watch progress periodically while the video plays.
+ * Replaces the previous single-video detail view with a vertical-swipe paging
+ * player. On mount the screen:
  *
- * On mount it issues two requests in parallel:
- *   - `GET /videos/:id`                  → video metadata
- *   - `GET /videos/:id/validate-access`  → `{ hasAccess, message }`
+ *   1. Reads `initialVideoId` from route params.
+ *   2. Fetches all games via `gamesApi.list()` and extracts every video (with a
+ *      back-reference to the parent game). Duplicates are filtered out.
+ *   3. Sorts the list so the initial video appears first.
+ *   4. Renders a `FlatList` with `pagingEnabled` for snap-scrolling.
  *
- * Playback is gated by the pure access-gate logic (`accessGate`) wired through
- * the {@link VideoPlayer} component: when `hasAccess` is false the player shows
- * the backend-provided explanatory message and never starts.
+ * Only the currently visible video plays (determined via
+ * `onViewableItemsChanged`); all others are paused with progress reset.
  *
- * While the video is playing, the screen posts playback progress to
- * `POST /watch-history/:videoId` on a fixed interval
- * ({@link WATCH_PROGRESS_INTERVAL_MS}) and clears that interval on unmount so no
- * timer leaks past the screen's lifetime.
- *
- * Loading and error states funnel through the shared {@link StateView}.
- *
- * Navigation props are typed loosely here; the screen only reads the `videoId`
- * from route params.
- *
+ * Navigation headers and the bottom tab bar are hidden (configured in
+ * `AppTabs.tsx`) for a fully immersive theater-mode experience.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react';
+import {
+  Alert,
+  FlatList,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type ViewabilityConfig,
+  type ViewToken,
+} from 'react-native';
 
-import type { ApiError, ValidateAccessRes, Video } from '../../api/types';
-import videosApi from '../../api/videos.api';
-import watchHistoryApi from '../../api/watchHistory.api';
+import type { Game, Paginated, Video } from '../../api/types';
+import gamesApi from '../../api/games.api';
 import StateView from '../../components/StateView';
-import VideoPlayer from '../../components/VideoPlayer';
-import { WATCH_PROGRESS_INTERVAL_MS } from '../../config';
-import { accessGate } from '../../utils/videoAccess';
+import { TikTokVideoItem } from './TikTokVideoItem';
+import type { ApiError } from '../../api/types';
+import theme from '../../theme/theme';
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+/** A video enriched with parent-game context for display in the swipe feed. */
+type FeedVideo = {
+  video: Video;
+  gameId: string;
+  gameTitle: string;
+};
 
 /**
  * Loosely-typed navigation props. The screen only depends on
@@ -41,7 +52,7 @@ import { accessGate } from '../../utils/videoAccess';
  */
 export type VideoPlayerScreenProps = {
   route?: { params?: { videoId?: string; id?: string } };
-  navigation?: unknown;
+  navigation?: any;
 };
 
 /** Read the target video id from loosely-typed route params. */
@@ -50,141 +61,224 @@ function readVideoId(props: VideoPlayerScreenProps): string | undefined {
   return params?.videoId ?? params?.id;
 }
 
-export function VideoPlayerScreen(props: VideoPlayerScreenProps): React.ReactElement {
-  const videoId = readVideoId(props);
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
 
-  const [video, setVideo] = useState<Video | null>(null);
-  const [access, setAccess] = useState<ValidateAccessRes | null>(null);
+/**
+ * Extracts all videos from the games response, deduplicates by video id, and
+ * sorts so that `initialVideoId` appears first. Each video carries a reference
+ * to its parent game (id + title).
+ */
+function buildFeed(
+  gamesData: Paginated<Game> | Game[],
+  initialVideoId: string | undefined
+): FeedVideo[] {
+  const games: Game[] = Array.isArray(gamesData) ? gamesData : gamesData.data;
+  const seen = new Set<string>();
+  const feed: FeedVideo[] = [];
+
+  for (const game of games) {
+    for (const video of game.videos ?? []) {
+      if (!seen.has(video.id)) {
+        seen.add(video.id);
+        feed.push({ video, gameId: game.id, gameTitle: game.title });
+      }
+    }
+  }
+
+  // Place the initial video first
+  if (initialVideoId) {
+    const idx = feed.findIndex((f) => f.video.id === initialVideoId);
+    if (idx > 0) {
+      const [item] = feed.splice(idx, 1);
+      feed.unshift(item);
+    }
+  }
+
+  return feed;
+}
+
+// ---------------------------------------------------------------------------
+// Viewability config (stable reference to avoid FlatList warnings)
+// ---------------------------------------------------------------------------
+
+const VIEWABILITY_CONFIG: ViewabilityConfig = {
+  itemVisiblePercentThreshold: 50,
+};
+
+// ---------------------------------------------------------------------------
+// Screen
+// ---------------------------------------------------------------------------
+
+export function VideoPlayerScreen(
+  props: VideoPlayerScreenProps
+): React.ReactElement {
+  const initialVideoId = readVideoId(props);
+  const [containerSize, setContainerSize] = useState<{ width: number; height: number } | null>(null);
+
+  const [feed, setFeed] = useState<FeedVideo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
-
-  // Latest known playback position (seconds). Held in a ref so the recording
-  // interval always reads the current value without re-subscribing.
-  const progressRef = useRef(0);
-  // Active progress-recording interval handle (null when not recording).
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [activeVideoId, setActiveVideoId] = useState<string | undefined>(
+    initialVideoId
+  );
 
   const load = useCallback(async () => {
-    if (!videoId) {
-      setLoading(false);
-      setError({ status: 0, message: 'No video was specified.' });
-      return;
-    }
-
     setLoading(true);
     setError(null);
     try {
-      // Load metadata (public) and access validation (auth) together.
-      const [meta, accessRes] = await Promise.all([
-        videosApi.get(videoId),
-        videosApi.validateAccess(videoId),
-      ]);
-      setVideo(meta);
-      setAccess(accessRes);
+      const gamesData = await gamesApi.list({ limit: 100 });
+      const built = buildFeed(gamesData, initialVideoId);
+      setFeed(built);
+      if (built.length > 0) {
+        setActiveVideoId(built[0].video.id);
+      }
     } catch (e) {
       setError(e as ApiError);
     } finally {
       setLoading(false);
     }
-  }, [videoId]);
+  }, [initialVideoId]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  /** Stop and clear the progress-recording interval, if running. */
-  const stopRecording = useCallback(() => {
-    if (intervalRef.current !== null) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
+  // Handle close/back
+  const handleClose = useCallback(() => {
+    if (props.navigation?.goBack) {
+      props.navigation.goBack();
     }
+  }, [props.navigation]);
+
+  // Navigate to game details (guide)
+  const handleViewGuide = useCallback((gameId: string) => {
+    props.navigation?.navigate('GameDetail', { slugOrId: gameId });
+  }, [props.navigation]);
+
+  // Handle simulated purchase confirmation alert
+  const handleBuyGame = useCallback((gameTitle: string, price: number) => {
+    Alert.alert(
+      'تایید خرید بازی',
+      `آیا مایل به خرید بازی «${gameTitle}» به قیمت ${price.toLocaleString('fa-IR')} تومان هستید؟`,
+      [
+        { text: 'انصراف', style: 'cancel' },
+        {
+          text: 'بله، خرید',
+          onPress: () => {
+            Alert.alert('خرید موفقیت‌آمیز', `بازی «${gameTitle}» با موفقیت خریداری شد.`);
+          },
+        },
+      ],
+      { cancelable: true }
+    );
   }, []);
 
-  /**
-   * Begin periodic progress recording once playback starts. Guards against
-   * starting more than one interval. The progress posts are fire-and-forget;
-   * a failed post must not crash the screen.
-   */
-  const startRecording = useCallback(() => {
-    if (!videoId || intervalRef.current !== null) {
-      return;
+  // Viewability tracking
+  const onViewableItemsChanged = useRef(
+    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
+      if (viewableItems.length > 0) {
+        const first = viewableItems[0];
+        const item = first.item as FeedVideo;
+        if (item?.video?.id) {
+          setActiveVideoId(item.video.id);
+        }
+      }
     }
-    intervalRef.current = setInterval(() => {
-      watchHistoryApi.record(videoId, progressRef.current).catch(() => {
-        // Swallow transient recording failures; playback continues.
-      });
-    }, WATCH_PROGRESS_INTERVAL_MS);
-  }, [videoId]);
+  ).current;
 
-  /**
-   * Receive progress ticks from the player. The first tick (emitted when the
-   * user starts playback) kicks off periodic recording.
-   */
-  const handleProgress = useCallback(
-    (seconds: number) => {
-      progressRef.current = seconds;
-      startRecording();
-    },
-    [startRecording]
+  // Stable key extractor
+  const keyExtractor = useCallback(
+    (item: FeedVideo) => item.video.id,
+    []
   );
 
-  // Clear the interval on unmount so no timer outlives the screen.
-  useEffect(() => {
-    return () => {
-      stopRecording();
-    };
-  }, [stopRecording]);
+  // Item renderer
+  const renderItem = useCallback(
+    ({ item }: { item: FeedVideo }) => (
+      <TikTokVideoItem
+        video={item.video}
+        gameId={item.gameId}
+        gameTitle={item.gameTitle}
+        isActive={item.video.id === activeVideoId}
+        onClose={handleClose}
+        width={containerSize?.width ?? 430}
+        height={containerSize?.height ?? 600}
+        onViewGuide={handleViewGuide}
+        onBuyGame={handleBuyGame}
+      />
+    ),
+    [activeVideoId, handleClose, containerSize, handleViewGuide, handleBuyGame]
+  );
 
-  // If access is denied (or the video changes), make sure recording is stopped.
-  const gate = access ? accessGate(access) : { canPlay: true, message: null };
-  useEffect(() => {
-    if (!gate.canPlay) {
-      stopRecording();
-    }
-  }, [gate.canPlay, stopRecording]);
+  const itemHeight = containerSize?.height ?? 600;
+
+  // Item layout for getItemLayout (improves scroll perf + initialScrollIndex)
+  const getItemLayout = useCallback(
+    (_data: unknown, index: number) => ({
+      length: itemHeight,
+      offset: itemHeight * index,
+      index,
+    }),
+    [itemHeight]
+  );
+
+  // Stable snapToInterval for consistency
+  const snapToInterval = useMemo(() => itemHeight, [itemHeight]);
 
   return (
-    <StateView loading={loading} error={error} onRetry={load}>
-      {video ? (
-        <ScrollView contentContainerStyle={styles.content} testID="video-player-screen">
-          <VideoPlayer video={video} access={access} onProgress={handleProgress} />
-
-          <View style={styles.meta}>
-            <Text style={styles.title} testID="video-player-screen-title">
-              {video.title}
-            </Text>
-            {video.description ? (
-              <Text style={styles.description}>{video.description}</Text>
-            ) : null}
-          </View>
-        </ScrollView>
-      ) : null}
-    </StateView>
+    <View style={styles.screenOuter}>
+      <View
+        style={styles.screen}
+        onLayout={(e) => {
+          const { width, height } = e.nativeEvent.layout;
+          setContainerSize({ width, height });
+        }}
+      >
+        {containerSize !== null && (
+          <StateView loading={loading} error={error} onRetry={load}>
+            <FlatList
+              data={feed}
+              keyExtractor={keyExtractor}
+              renderItem={renderItem}
+              pagingEnabled
+              showsVerticalScrollIndicator={false}
+              decelerationRate="fast"
+              snapToInterval={snapToInterval}
+              snapToAlignment="start"
+              disableIntervalMomentum={true}
+              onViewableItemsChanged={onViewableItemsChanged}
+              viewabilityConfig={VIEWABILITY_CONFIG}
+              getItemLayout={getItemLayout}
+              initialScrollIndex={0}
+              testID="video-player-screen"
+              maxToRenderPerBatch={3}
+              windowSize={3}
+              style={{ flex: 1, height: containerSize.height }}
+            />
+          </StateView>
+        )}
+      </View>
+    </View>
   );
 }
 
+/** Mobile-like max width for the video player on web/tablet */
+const MAX_PLAYER_WIDTH = 430;
+
 const styles = StyleSheet.create({
-  content: {
-    padding: theme.spacing.lg,
+  screenOuter: {
+    flex: 1,
+    backgroundColor: '#000',
+    alignItems: 'center',
+  },
+  screen: {
+    flex: 1,
+    width: '100%' as any,
+    maxWidth: MAX_PLAYER_WIDTH,
     backgroundColor: theme.colors.background,
-    flexGrow: 1,
-  },
-  meta: {
-    marginTop: theme.spacing.lg,
-    alignItems: 'flex-end', // RTL
-  },
-  title: {
-    fontSize: theme.typography.sizes.xl,
-    fontWeight: theme.typography.weights.bold,
-    color: theme.colors.textPrimary,
-    textAlign: 'right', // RTL
-  },
-  description: {
-    marginTop: theme.spacing.sm,
-    fontSize: theme.typography.sizes.md,
-    lineHeight: 24,
-    color: theme.colors.textSecondary,
-    textAlign: 'right', // RTL
+    overflow: 'hidden',
   },
 });
 
