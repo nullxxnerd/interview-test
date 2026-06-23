@@ -102,6 +102,7 @@ export function StateView({
   if (error) {
     return (
       <View style={styles.center} testID="state-view-error">
+        <Text style={styles.errorIcon}>⚠️</Text>
         <Text style={styles.errorText} testID="state-view-error-message">
           {getErrorMessage(error)}
         </Text>
@@ -123,6 +124,7 @@ export function StateView({
   if (isEmpty) {
     return (
       <View style={styles.center} testID="state-view-empty">
+        <Text style={styles.emptyIcon}>📭</Text>
         <Text style={styles.emptyText} testID="state-view-empty-message">
           {emptyMessage && emptyMessage.trim().length > 0
             ? emptyMessage
@@ -144,12 +146,17 @@ const styles = StyleSheet.create({
     padding: theme.spacing.xl,
     backgroundColor: theme.colors.background,
   },
+  errorIcon: {
+    fontSize: 40,
+    marginBottom: theme.spacing.md,
+  },
   errorText: {
     fontSize: theme.typography.sizes.md,
     textAlign: 'center',
     color: theme.colors.error,
     marginBottom: theme.spacing.lg,
     fontWeight: theme.typography.weights.medium,
+    lineHeight: 22,
   },
   retryButton: {
     paddingVertical: theme.spacing.md,
@@ -164,11 +171,16 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.semibold,
   },
+  emptyIcon: {
+    fontSize: 48,
+    marginBottom: theme.spacing.md,
+  },
   emptyText: {
     fontSize: theme.typography.sizes.md,
     textAlign: 'center',
     color: theme.colors.textSecondary,
     fontWeight: theme.typography.weights.medium,
+    lineHeight: 22,
   },
 });
 

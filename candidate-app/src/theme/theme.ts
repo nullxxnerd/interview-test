@@ -1,37 +1,37 @@
 /**
  * Design system tokens for JamJoys.
  *
- * Minimal, clean, and modern flat design. We avoid gradients and complex shadows,
+ * Clean, modern light theme with flat design. We avoid gradients and complex shadows,
  * focusing on solid colors, clean borders, and flat pushable buttons (Duolingo style).
  */
 
 export const theme = {
   colors: {
-    // Dark mode/Slate minimal palette
-    background: '#121216',       // Solid slate dark background
-    surface: '#1A1A22',          // Container surface
-    surfaceElevated: '#22222E',  // Elevated containers/inputs
-    border: '#2D2D3D',           // Clean, sharp borders
-    borderFocused: '#58CC02',    // Accent border (e.g. Duolingo green or primary orange)
+    // Light mode palette
+    background: '#F7F7F8',          // Light gray page background
+    surface: '#FFFFFF',             // White card/container surface
+    surfaceElevated: '#F0F0F3',     // Slightly tinted elevated containers/inputs
+    border: '#E0E0E6',              // Clean, soft borders
+    borderFocused: '#58CC02',       // Accent border (Duolingo green)
 
     // Flat colors (no gradients)
-    primary: '#FF7A00',          // Solid orange
-    primaryDark: '#D35F00',      // For pushable button bottom border
-    secondary: '#58CC02',        // Duolingo green
-    secondaryDark: '#46A302',    // Darker green for pushable border
-    accent: '#1CB0F6',           // Bright sky blue
+    primary: '#FF7A00',             // Solid orange
+    primaryDark: '#D35F00',         // For pushable button bottom border
+    secondary: '#58CC02',           // Duolingo green
+    secondaryDark: '#46A302',       // Darker green for pushable border
+    accent: '#1CB0F6',              // Bright sky blue
     accentDark: '#1899D6',
 
-    textPrimary: '#FFFFFF',
-    textSecondary: '#AFAFAE',
-    textMuted: '#666676',
+    textPrimary: '#1A1A2E',         // Near-black text for readability
+    textSecondary: '#6B6B80',       // Medium gray secondary text
+    textMuted: '#A0A0B0',           // Muted/placeholder text
 
-    error: '#FF4B4B',            // Red error
+    error: '#FF4B4B',               // Red error
     errorDark: '#EA2B2B',
     success: '#58CC02',
-    warning: '#FFC800',          // Yellow alert
+    warning: '#FFC800',             // Yellow alert
 
-    overlay: 'rgba(0, 0, 0, 0.7)',
+    overlay: 'rgba(0, 0, 0, 0.4)',  // Modal overlays (lighter for light theme)
   },
 
   spacing: {
@@ -71,3 +71,4 @@ export const theme = {
 };
 
 export default theme;
+

@@ -15,14 +15,16 @@ import theme from '../theme/theme';
 export type GameCardProps = {
   game: Game;
   onPress?: (game: Game) => void;
+  /** When true, renders a compact half-width card for 2-column grids */
+  compact?: boolean;
 };
 
-export function GameCard({ game, onPress }: GameCardProps): React.ReactElement {
+export function GameCard({ game, onPress, compact = false }: GameCardProps): React.ReactElement {
   const display = toDisplayGame(game);
 
   return (
     <TouchableOpacity
-      style={styles.card}
+      style={[styles.card, compact && styles.cardCompact]}
       activeOpacity={0.85}
       onPress={onPress ? () => onPress(game) : undefined}
       disabled={!onPress}
@@ -30,7 +32,7 @@ export function GameCard({ game, onPress }: GameCardProps): React.ReactElement {
       accessibilityLabel={display.title}
       testID={`game-card-${display.id}`}
     >
-      <View style={styles.thumbnailWrapper}>
+      <View style={[styles.thumbnailWrapper, compact && styles.thumbnailWrapperCompact]}>
         {display.thumbnail ? (
           <Image
             source={{ uri: display.thumbnail }}
@@ -59,11 +61,11 @@ export function GameCard({ game, onPress }: GameCardProps): React.ReactElement {
       </View>
 
       <View style={styles.body}>
-        <Text style={styles.title} numberOfLines={2}>
+        <Text style={[styles.title, compact && styles.titleCompact]} numberOfLines={2}>
           {display.title}
         </Text>
 
-        {display.difficulty ? (
+        {display.difficulty && !compact ? (
           <Text style={styles.difficulty} numberOfLines={1}>
             سطح: {display.difficulty}
           </Text>
@@ -78,16 +80,23 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radius.lg,
     overflow: 'hidden',
-    marginBottom: theme.spacing.lg,
+    marginBottom: theme.spacing.md,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    ...theme.shadows.subtle,
+  },
+  cardCompact: {
+    flex: 1,
+    marginHorizontal: theme.spacing.xs,
+    marginBottom: theme.spacing.sm,
   },
   thumbnailWrapper: {
     position: 'relative',
     width: '100%',
     aspectRatio: 16 / 9,
     backgroundColor: theme.colors.surfaceElevated,
+  },
+  thumbnailWrapperCompact: {
+    aspectRatio: 3 / 2,
   },
   thumbnail: {
     width: '100%',
@@ -110,15 +119,19 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end', // RTL right align
   },
   title: {
-    fontSize: theme.typography.sizes.md,
+    fontSize: theme.typography.sizes.sm,
     fontWeight: theme.typography.weights.bold,
     color: theme.colors.textPrimary,
-    lineHeight: 22,
+    lineHeight: 18,
     textAlign: 'right',
+  },
+  titleCompact: {
+    fontSize: theme.typography.sizes.xs,
+    lineHeight: 16,
   },
   difficulty: {
     marginTop: theme.spacing.xs,
-    fontSize: theme.typography.sizes.xs,
+    fontSize: 10,
     color: theme.colors.textSecondary,
     fontWeight: theme.typography.weights.medium,
   },
