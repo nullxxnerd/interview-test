@@ -48,7 +48,7 @@ export function toDisplayGame(game: Game): DisplayGame {
     id: game.id,
     title: game.title,
     thumbnail: game.thumbnail,
-    category: (game as any).category || null,
-    difficulty: (game as any).difficulty || null,
+    category: readConfigLabel(game.categoryConfig),
+    difficulty: readConfigLabel(game.difficultyConfig),
   };
 }

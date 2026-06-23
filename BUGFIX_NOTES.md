@@ -101,19 +101,20 @@ Modified the revert function in favoritesReducer.ts to call applyToggle(games, g
 
 ## BUG-05
 
-**Symptom:** _See `BUGS.md` (BUG-05)._
+**Symptom:** _Game cards render blank titles/categories on the detail screen._
 
 ### Root cause
-TODO
+In gameDisplay.ts inside the mapping function toDisplayGame, the category and difficulty properties are read directly from legacy fields (game as any).category and (game as any).difficulty. The mock backend returns these legacy fields as null and instead provides category/difficulty details inside categoryConfig and difficultyConfig objects. Because of this, categories and difficulties rendered empty.
 
 ### Applied fix
-TODO
+Modified toDisplayGame in gameDisplay.ts to derive category and difficulty values using the provided readConfigLabel helper on game.categoryConfig and game.difficultyConfig respectively.
 
 ### AI-assisted vs hand-written split
-TODO
+- Investigation: AI-assisted — read the Game interface in types.ts, comparing it to the mock backend database schemas and the incorrect mapping in gameDisplay.ts.
+- Fix: Hand-written.
 
 ### Commit reference
-TODO _(e.g. `fix(...): ... (BUG-05)`)_
+`fix(ui): derive display fields from category and difficulty configs (BUG-05)`
 
 ---
 
