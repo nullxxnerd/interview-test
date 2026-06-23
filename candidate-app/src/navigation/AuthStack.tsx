@@ -20,6 +20,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import PhoneScreen, { type AuthStackParamList } from '@/screens/auth/PhoneScreen';
 import OtpScreen from '@/screens/auth/OtpScreen';
+import WelcomeScreen from '@/screens/auth/WelcomeScreen';
 
 /** Re-export the auth route contract so callers can import it from the navigator. */
 export type { AuthStackParamList } from '@/screens/auth/PhoneScreen';
@@ -28,12 +29,15 @@ const Stack = createNativeStackNavigator<AuthStackParamList>();
 
 export function AuthStack(): React.ReactElement {
   return (
-    <Stack.Navigator initialRouteName="Phone" screenOptions={{ headerShown: false }}>
+    <Stack.Navigator initialRouteName="Welcome" screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="Welcome" component={WelcomeScreen} />
       <Stack.Screen name="Phone" component={PhoneScreen} />
       <Stack.Screen
         name="Otp"
         component={OtpScreen}
-        options={{ headerShown: true, title: 'Verify code' }}
+        options={{
+          headerShown: false,
+        }}
       />
     </Stack.Navigator>
   );

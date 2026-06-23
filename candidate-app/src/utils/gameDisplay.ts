@@ -14,6 +14,19 @@ export type DisplayGame = {
   thumbnail: string | null;
   category: string;
   difficulty: string;
+  playersLabel: string;
+};
+
+/** Mapping of game slugs to human-readable player count labels in Persian */
+const GAME_PLAYERS_LABELS: Record<string, string> = {
+  'haft-sang': '۴+ نفر',
+  'alak-dolak': '۲+ نفر',
+  'gol-ya-pooch': '۲+ نفر',
+  'lakko-dori': '۲+ نفر',
+  'gorgom-be-hava': '۴+ نفر',
+  'yeghol-doghol': '۲-۶ نفر',
+  'zoo': '۴+ نفر',
+  'tab-bazi': '۲ نفر',
 };
 
 /**
@@ -50,5 +63,6 @@ export function toDisplayGame(game: Game): DisplayGame {
     thumbnail: game.thumbnail,
     category: readConfigLabel(game.categoryConfig),
     difficulty: readConfigLabel(game.difficultyConfig),
+    playersLabel: GAME_PLAYERS_LABELS[game.slug] || '۲+ نفر',
   };
 }

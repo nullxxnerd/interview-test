@@ -1,10 +1,12 @@
 import React, { useCallback, useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 
@@ -13,9 +15,9 @@ import type { ApiError } from '@/api/types';
 import { isValidIranPhone, normalizeIranPhone } from '@/utils/phone';
 import { Input } from '@/components/Input';
 import { Button } from '@/components/Button';
-import theme from '@/theme/theme';
 
 export type AuthStackParamList = {
+  Welcome: undefined;
   Phone: undefined;
   Otp: { phoneNumber: string };
 };
@@ -76,22 +78,22 @@ export function PhoneScreen({ navigation }: PhoneScreenProps): React.ReactElemen
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.brandContainer}>
-          {/* Visual Logo representation */}
-          <View style={styles.logoCircle}>
-            <Text style={styles.logoText}>🎲</Text>
-          </View>
-          <Text style={styles.logoName}>جَم‌جویز</Text>
-          <Text style={styles.logoTagline}>آموزش بازی‌های سنتی و محلی ایرانی</Text>
+        {/* Logo */}
+        <View style={styles.logoSection}>
+          <Image
+            source={require('../../assets/images/logo.png')}
+            style={styles.logoImage}
+            resizeMode="contain"
+          />
         </View>
 
-        <View style={styles.formContainer}>
-          <Text style={styles.title}>ورود / ثبت‌نام</Text>
-          <Text style={styles.subtitle}>
-            شماره موبایل خود را وارد کنید تا کد تایید برای شما ارسال شود.
-          </Text>
+        {/* Title */}
+        <Text style={styles.title}>ورود / ثبت‌نام</Text>
 
+        {/* Phone Input */}
+        <View style={styles.inputWrapper}>
           <Input
             value={phone}
             onChangeText={handleChange}
@@ -108,15 +110,43 @@ export function PhoneScreen({ navigation }: PhoneScreenProps): React.ReactElemen
             label="شماره موبایل"
             testID="phone-input"
           />
-
-          <Button
-            title="ارسال کد تایید"
-            onPress={handleSubmit}
-            loading={submitting}
-            style={styles.submitButton}
-            testID="phone-submit"
-          />
         </View>
+
+        {/* Primary CTA */}
+        <Button
+          title="ادامه"
+          onPress={handleSubmit}
+          loading={submitting}
+          style={styles.continueButton}
+          testID="phone-submit"
+        />
+
+        {/* Divider */}
+        <View style={styles.divider}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>یا</Text>
+          <View style={styles.dividerLine} />
+        </View>
+
+        {/* Google Sign-In (test) */}
+        <TouchableOpacity
+          style={styles.googleButton}
+          activeOpacity={0.8}
+          onPress={() => console.log('Google sign-in tapped')}
+          testID="phone-google"
+        >
+          <Text style={styles.googleIcon}>G</Text>
+          <Text style={styles.googleButtonText}>ورود با گوگل</Text>
+        </TouchableOpacity>
+
+        {/* Back to Welcome */}
+        <Button
+          title="بازگشت به خانه"
+          onPress={() => navigation.navigate('Welcome')}
+          variant="secondary"
+          style={styles.secondaryButton}
+          testID="phone-back"
+        />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -125,66 +155,97 @@ export function PhoneScreen({ navigation }: PhoneScreenProps): React.ReactElemen
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: '#FFFFFF',
   },
   scrollContent: {
     flexGrow: 1,
-    padding: theme.spacing.xl,
-    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingTop: 56,
+    paddingBottom: 32,
   },
-  brandContainer: {
+
+  /* Logo */
+  logoSection: {
     alignItems: 'center',
-    marginBottom: theme.spacing.xxl,
+    marginBottom: 28,
   },
-  logoCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: theme.radius.xl,
-    backgroundColor: theme.colors.surfaceElevated,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: theme.colors.primary,
-    marginBottom: theme.spacing.md,
+  logoImage: {
+    width: 120,
+    height: 120,
   },
-  logoText: {
-    fontSize: theme.typography.sizes.display,
-  },
-  logoName: {
-    fontSize: theme.typography.sizes.xxl,
-    fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary,
-    letterSpacing: 1,
-  },
-  logoTagline: {
-    fontSize: theme.typography.sizes.sm,
-    color: theme.colors.textSecondary,
-    marginTop: theme.spacing.xs,
-    fontWeight: theme.typography.weights.medium,
-  },
-  formContainer: {
-    backgroundColor: theme.colors.surface,
-    padding: theme.spacing.xl,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
+
+  /* Title */
   title: {
-    fontSize: theme.typography.sizes.xl,
-    fontWeight: theme.typography.weights.bold,
-    color: theme.colors.textPrimary,
-    marginBottom: theme.spacing.xs,
-    textAlign: 'right', // RTL
+    fontSize: 26,
+    fontWeight: '700',
+    color: '#111111',
+    textAlign: 'center',
+    marginBottom: 28,
   },
-  subtitle: {
-    fontSize: theme.typography.sizes.sm,
-    color: theme.colors.textSecondary,
-    marginBottom: theme.spacing.xl,
-    textAlign: 'right', // RTL
-    lineHeight: 20,
+
+  /* Input */
+  inputWrapper: {
+    marginBottom: 12,
   },
-  submitButton: {
-    marginTop: theme.spacing.md,
+
+  /* Primary button — orange theme */
+  continueButton: {
+    backgroundColor: '#FF7A00',
+    borderRadius: 12,
+    borderBottomWidth: 0,
+    borderWidth: 0,
+    height: 52,
+    marginTop: 4,
+  },
+
+  /* Divider */
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 20,
+    gap: 10,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#E5E5EA',
+  },
+  dividerText: {
+    fontSize: 14,
+    color: '#8E8E93',
+    fontWeight: '500',
+  },
+
+  /* Google button */
+  googleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 52,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#E5E5EA',
+    backgroundColor: '#FFFFFF',
+    marginBottom: 12,
+    gap: 10,
+  },
+  googleIcon: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#4285F4',
+  },
+  googleButtonText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#111111',
+  },
+
+  /* Secondary outline button */
+  secondaryButton: {
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderBottomWidth: 1.5,
+    height: 52,
   },
 });
 

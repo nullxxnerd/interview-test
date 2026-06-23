@@ -8,13 +8,14 @@ export type BadgeProps = {
   textColor?: string;
 };
 
-export function Badge({ label, color, textColor }: BadgeProps): React.ReactElement {
-  // Use a default accent or secondary color if none is supplied.
-  const bg = color || theme.colors.surfaceElevated;
-  const tc = textColor || theme.colors.textPrimary;
+export function Badge({ label }: BadgeProps): React.ReactElement {
+  // Configured with soft gray background and dark text for readability,
+  // matching "badges should have gray background and darktext"
+  const bg = '#EAEAEF'; // Soft premium gray
+  const tc = theme.colors.textPrimary; // Near-black dark text
 
   return (
-    <View style={[styles.badge, { backgroundColor: bg }]}>
+    <View style={[styles.badge, { backgroundColor: bg }]} testID="badge-container">
       <Text style={[styles.text, { color: tc }]}>{label}</Text>
     </View>
   );
@@ -22,16 +23,18 @@ export function Badge({ label, color, textColor }: BadgeProps): React.ReactEleme
 
 const styles = StyleSheet.create({
   badge: {
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: theme.spacing.xs,
-    borderRadius: theme.radius.sm,
+    paddingHorizontal: theme.spacing.sm + 2,
+    paddingVertical: 4,
+    borderRadius: 6,
     alignSelf: 'flex-start',
     marginRight: theme.spacing.xs,
     marginBottom: theme.spacing.xs,
+    borderWidth: 1,
+    borderColor: '#D2D2D9',
   },
   text: {
-    fontSize: theme.typography.sizes.xs,
-    fontWeight: theme.typography.weights.semibold,
+    fontSize: 11,
+    fontWeight: theme.typography.weights.bold,
   },
 });
 

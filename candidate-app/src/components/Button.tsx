@@ -56,9 +56,9 @@ export function Button({
       accessibilityState={{ disabled: isButtonDisabled }}
     >
       {loading ? (
-        <ActivityIndicator color={theme.colors.textPrimary} />
+        <ActivityIndicator color={variant === 'secondary' ? theme.colors.textPrimary : '#FFFFFF'} />
       ) : (
-        <Text style={styles.text}>{title}</Text>
+        <Text style={[styles.text, variant === 'secondary' && styles.textSecondary]}>{title}</Text>
       )}
     </TouchableOpacity>
   );
@@ -100,6 +100,9 @@ const styles = StyleSheet.create({
   text: {
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.bold,
+    color: '#FFFFFF',
+  },
+  textSecondary: {
     color: theme.colors.textPrimary,
   },
 });

@@ -24,10 +24,10 @@ import theme from '../../theme/theme';
 import { useAuthStore } from '../../store/authStore';
 import { TodayCard } from '../../components/TodayCard';
 
-const dndImage = require('../../../public/dnd.jpeg');
-const partyGame2 = require('../../../public/partyGame2.jpg');
-const partyGame3 = require('../../../public/partyGame3.jpg');
-const partyGame4 = require('../../../public/partyGame4.jpg');
+const dndImage = { uri: 'https://images.unsplash.com/photo-1610890716171-6b1bb98ffd09?w=400' };
+const partyGame2 = { uri: 'https://images.unsplash.com/photo-1606167668584-78701c57f13d?w=400' };
+const partyGame3 = { uri: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?w=400' };
+const partyGame4 = { uri: 'https://images.unsplash.com/photo-1585504198199-20277593b94f?w=400' };
 
 export type DiscoverScreenProps = {
   navigation: any;

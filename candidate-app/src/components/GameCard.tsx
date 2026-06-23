@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import type { Game } from '../api/types';
 import { toDisplayGame } from '../utils/gameDisplay';
@@ -41,12 +42,12 @@ export function GameCard({ game, onPress, compact = false }: GameCardProps): Rea
             testID={`game-card-thumbnail-${display.id}`}
           />
         ) : (
-          <View
-            style={[styles.thumbnail, styles.thumbnailPlaceholder]}
+          <Image
+            source={require('../assets/images/partyGame2.png')}
+            style={styles.thumbnail}
+            resizeMode="cover"
             testID={`game-card-thumbnail-placeholder-${display.id}`}
-          >
-            <Text style={styles.placeholderIcon}>🎮</Text>
-          </View>
+          />
         )}
 
         {/* Floating Category Badge */}
@@ -61,15 +62,22 @@ export function GameCard({ game, onPress, compact = false }: GameCardProps): Rea
       </View>
 
       <View style={styles.body}>
-        <Text style={[styles.title, compact && styles.titleCompact]} numberOfLines={2}>
+        <Text style={[styles.title, compact && styles.titleCompact]} numberOfLines={1}>
           {display.title}
         </Text>
 
-        {display.difficulty && !compact ? (
-          <Text style={styles.difficulty} numberOfLines={1}>
-            سطح: {display.difficulty}
-          </Text>
-        ) : null}
+        <View style={styles.cardMetaRow}>
+          <View style={styles.metaItem}>
+            <Ionicons name="people-outline" size={12} color={theme.colors.textSecondary} />
+            <Text style={styles.metaText}>{display.playersLabel}</Text>
+          </View>
+          {display.difficulty ? (
+            <View style={styles.metaItem}>
+              <Ionicons name="ribbon-outline" size={12} color={theme.colors.textSecondary} />
+              <Text style={styles.metaText}>{display.difficulty}</Text>
+            </View>
+          ) : null}
+        </View>
       </View>
     </TouchableOpacity>
   );
@@ -86,8 +94,8 @@ const styles = StyleSheet.create({
   },
   cardCompact: {
     flex: 1,
-    marginHorizontal: theme.spacing.xs,
-    marginBottom: theme.spacing.sm,
+    marginHorizontal: 6,
+    marginBottom: theme.spacing.md,
   },
   thumbnailWrapper: {
     position: 'relative',
@@ -96,7 +104,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surfaceElevated,
   },
   thumbnailWrapperCompact: {
-    aspectRatio: 3 / 2,
+    aspectRatio: 4 / 3,
   },
   thumbnail: {
     width: '100%',
@@ -124,14 +132,26 @@ const styles = StyleSheet.create({
     color: theme.colors.textPrimary,
     lineHeight: 18,
     textAlign: 'right',
+    width: '100%',
   },
   titleCompact: {
-    fontSize: theme.typography.sizes.xs,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 18,
   },
-  difficulty: {
-    marginTop: theme.spacing.xs,
-    fontSize: 10,
+  cardMetaRow: {
+    flexDirection: 'row-reverse',
+    justifyContent: 'space-between',
+    width: '100%',
+    marginTop: theme.spacing.sm,
+    gap: theme.spacing.xs,
+  },
+  metaItem: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 4,
+  },
+  metaText: {
+    fontSize: 11,
     color: theme.colors.textSecondary,
     fontWeight: theme.typography.weights.medium,
   },

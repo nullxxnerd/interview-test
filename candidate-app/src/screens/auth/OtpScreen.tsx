@@ -10,12 +10,15 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 
 import { verifyOtp, sendOtp } from '@/api/auth.api';
 import type { ApiError } from '@/api/types';
 import { OTP_LENGTH } from '@/config';
 import { useAuthStore } from '@/store/authStore';
 import { Button } from '@/components/Button';
+import { toEnglishDigits } from '@/utils/phone';
 import theme from '@/theme/theme';
 
 export type OtpScreenProps = {
@@ -30,6 +33,7 @@ export function OtpScreen({ route, navigation }: OtpScreenProps): React.ReactEle
   const [otp, setOtp] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
 
   // Countdown timer for resending OTP (60 seconds)
   const [countdown, setCountdown] = useState(60);
@@ -41,6 +45,7 @@ export function OtpScreen({ route, navigation }: OtpScreenProps): React.ReactEle
   const maxAttempts = 3;
 
   const textInputRef = useRef<TextInput>(null);
+  const insets = useSafeAreaInsets();
 
   // Decrement countdown
   useEffect(() => {
@@ -57,7 +62,8 @@ export function OtpScreen({ route, navigation }: OtpScreenProps): React.ReactEle
   const isComplete = useMemo(() => otp.length === OTP_LENGTH, [otp]);
 
   const handleChange = useCallback((next: string) => {
-    const cleaned = next.replace(/\D/g, '').slice(0, OTP_LENGTH);
+    const englishDigits = toEnglishDigits(next);
+    const cleaned = englishDigits.replace(/\D/g, '').slice(0, OTP_LENGTH);
     setOtp(cleaned);
     setError(null);
   }, []);
@@ -124,7 +130,7 @@ export function OtpScreen({ route, navigation }: OtpScreenProps): React.ReactEle
   // Render the boxed inputs
   const renderBox = (index: number) => {
     const char = otp[index] || '';
-    const isCurrent = otp.length === index;
+    const isCurrent = isFocused && otp.length === index;
     const isFilled = otp.length > index;
 
     return (
@@ -147,32 +153,57 @@ export function OtpScreen({ route, navigation }: OtpScreenProps): React.ReactEle
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}
     >
+      {/* Custom Persian RTL Header with standard height and proper top padding */}
+      <View style={[styles.headerContainer, { height: 56 + insets.top, paddingTop: insets.top }]}>
+        <TouchableOpacity
+          style={styles.headerBackButton}
+          onPress={() => navigation.goBack()}
+          accessibilityLabel="بازگشت"
+          activeOpacity={0.7}
+        >
+          <Ionicons name="arrow-forward" size={24} color={theme.colors.primary} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>تأیید شماره موبایل</Text>
+        <View style={styles.headerPlaceholder} />
+      </View>
+
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.formContainer}>
+          {/* Top Verification Icon */}
+          <View style={styles.iconContainer}>
+            <Ionicons name="shield-checkmark" size={32} color={theme.colors.primary} />
+          </View>
+
           <Text style={styles.title}>تایید کد ورود</Text>
           <Text style={styles.subtitle}>
-            کد تایید {OTP_LENGTH} رقمی فرستاده‌شده به {phoneNumber} را وارد کنید.
+            کد تایید {OTP_LENGTH} رقمی فرستاده‌شده به{' '}
+            <Text style={styles.phoneNumberText}>{phoneNumber}</Text> را وارد کنید.
           </Text>
 
           {/* Boxed Inputs container */}
           <Pressable style={styles.otpInputContainer} onPress={focusInput}>
             {Array.from({ length: OTP_LENGTH }).map((_, i) => renderBox(i))}
-          </Pressable>
 
-          {/* Hidden input to receive focus */}
-          <TextInput
-            ref={textInputRef}
-            value={otp}
-            onChangeText={handleChange}
-            keyboardType="number-pad"
-            maxLength={OTP_LENGTH}
-            style={styles.hiddenInput}
-            testID="otp-input"
-            autoFocus
-          />
+            {/* Hidden input to receive focus - absolutely positioned over container to capture all presses */}
+            <TextInput
+              ref={textInputRef}
+              value={otp}
+              onChangeText={handleChange}
+              onFocus={() => setIsFocused(true)}
+              onBlur={() => setIsFocused(false)}
+              keyboardType="number-pad"
+              maxLength={OTP_LENGTH}
+              style={styles.hiddenInput}
+              testID="otp-input"
+              autoFocus
+              textContentType="oneTimeCode"
+              autoComplete="one-time-code"
+              caretHidden
+            />
+          </Pressable>
 
           {error ? (
             <Text style={styles.errorText} testID="otp-error">
@@ -186,18 +217,37 @@ export function OtpScreen({ route, navigation }: OtpScreenProps): React.ReactEle
             </Text>
           ) : null}
 
-          {/* Resend timer */}
+          {/* Resend timer with icons */}
           <View style={styles.resendContainer}>
             {canResend ? (
-              <TouchableOpacity onPress={handleResend} disabled={resending}>
+              <TouchableOpacity
+                onPress={handleResend}
+                disabled={resending}
+                style={styles.resendLinkContainer}
+                activeOpacity={0.7}
+              >
+                <Ionicons
+                  name="refresh-outline"
+                  size={16}
+                  color={theme.colors.primary}
+                  style={styles.inlineIconLeft}
+                />
                 <Text style={styles.resendLink}>
                   {resending ? 'در حال ارسال...' : 'ارسال مجدد کد تایید'}
                 </Text>
               </TouchableOpacity>
             ) : (
-              <Text style={styles.countdownText}>
-                {countdown} ثانیه تا امکان ارسال مجدد کد
-              </Text>
+              <View style={styles.countdownContainer}>
+                <Ionicons
+                  name="time-outline"
+                  size={16}
+                  color={theme.colors.textMuted}
+                  style={styles.inlineIconLeft}
+                />
+                <Text style={styles.countdownText}>
+                  {countdown} ثانیه تا امکان ارسال مجدد کد
+                </Text>
+              </View>
             )}
           </View>
 
@@ -213,8 +263,17 @@ export function OtpScreen({ route, navigation }: OtpScreenProps): React.ReactEle
           <TouchableOpacity
             style={styles.backButton}
             onPress={() => navigation.goBack()}
+            activeOpacity={0.7}
           >
-            <Text style={styles.backButtonText}>تغییر شماره همراه</Text>
+            <View style={styles.backButtonContent}>
+              <Ionicons
+                name="create-outline"
+                size={16}
+                color={theme.colors.textSecondary}
+                style={styles.inlineIconLeft}
+              />
+              <Text style={styles.backButtonText}>تغییر شماره همراه</Text>
+            </View>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -227,6 +286,44 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: theme.colors.background,
   },
+  headerContainer: {
+    flexDirection: 'row-reverse', // RTL header layout: items flow right-to-left
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: theme.spacing.lg,
+    backgroundColor: theme.colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.05,
+        shadowRadius: 1,
+      },
+      android: {
+        elevation: 1,
+      },
+      web: {
+        borderBottomWidth: 1,
+      },
+    }),
+  },
+  headerTitle: {
+    fontSize: theme.typography.sizes.md,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.textPrimary,
+    textAlign: 'center',
+  },
+  headerBackButton: {
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerPlaceholder: {
+    width: 40,
+  },
   scrollContent: {
     flexGrow: 1,
     padding: theme.spacing.xl,
@@ -238,6 +335,30 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.lg,
     borderWidth: 1,
     borderColor: theme.colors.border,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.04,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 2,
+      },
+      web: {
+        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.03)',
+      },
+    }),
+  },
+  iconContainer: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#FFF0E0',
+    justifyContent: 'center',
+    alignItems: 'center',
+    alignSelf: 'center',
+    marginBottom: theme.spacing.lg,
   },
   title: {
     fontSize: theme.typography.sizes.xl,
@@ -251,16 +372,22 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
     marginBottom: theme.spacing.xl,
     textAlign: 'right', // RTL
-    lineHeight: 20,
+    lineHeight: 22,
+  },
+  phoneNumberText: {
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.textPrimary,
+    writingDirection: 'ltr', // numbers are read LTR
   },
   otpInputContainer: {
-    flexDirection: 'row-reverse', // Segmented boxes flow from right to left
+    flexDirection: 'row', // OTP digits flow Left-to-Right (LTR) for numbers
     justifyContent: 'space-between',
     marginBottom: theme.spacing.lg,
     width: '100%',
+    position: 'relative',
   },
   otpBox: {
-    width: 46,
+    width: 44,
     height: 52,
     borderWidth: 1.5,
     borderColor: theme.colors.border,
@@ -282,12 +409,14 @@ const styles = StyleSheet.create({
     color: theme.colors.textPrimary,
     fontSize: theme.typography.sizes.xl,
     fontWeight: theme.typography.weights.bold,
+    textAlign: 'center',
   },
   hiddenInput: {
-    position: 'absolute',
-    width: 0,
-    height: 0,
-    opacity: 0,
+    ...StyleSheet.absoluteFillObject,
+    opacity: 0.01,
+    color: 'transparent',
+    backgroundColor: 'transparent',
+    fontSize: 1,
   },
   errorText: {
     color: theme.colors.error,
@@ -305,6 +434,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: theme.spacing.xl,
   },
+  resendLinkContainer: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+  },
+  countdownContainer: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+  },
+  inlineIconLeft: {
+    marginLeft: theme.spacing.xs,
+  },
   resendLink: {
     color: theme.colors.primary,
     fontSize: theme.typography.sizes.sm,
@@ -321,6 +461,10 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.lg,
     alignItems: 'center',
   },
+  backButtonContent: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+  },
   backButtonText: {
     color: theme.colors.textSecondary,
     fontSize: theme.typography.sizes.sm,
@@ -329,3 +473,4 @@ const styles = StyleSheet.create({
 });
 
 export default OtpScreen;
+

@@ -27,11 +27,32 @@ export function isValidIranPhone(input: string): boolean {
   return IRAN_PHONE_REGEX.test(input);
 }
 
+const persianDigits = [/۰/g, /۱/g, /۲/g, /۳/g, /۴/g, /۵/g, /۶/g, /۷/g, /۸/g, /۹/g];
+const arabicDigits = [/٠/g, /١/g, /٢/g, /٣/g, /٤/g, /٥/g, /٦/g, /٧/g, /٨/g, /٩/g];
+
+/**
+ * Converts Persian and Arabic digits in a string to English digits.
+ *
+ * @param str - The raw string possibly containing Persian/Arabic digits.
+ * @returns The string with all digits normalized to English.
+ */
+export function toEnglishDigits(str: string): string {
+  if (typeof str !== 'string') {
+    return '';
+  }
+  let result = str;
+  for (let i = 0; i < 10; i++) {
+    result = result.replace(persianDigits[i], String(i)).replace(arabicDigits[i], String(i));
+  }
+  return result;
+}
+
 /**
  * Attempts to normalize a loosely-formatted Iranian mobile number to the
  * canonical `09xxxxxxxxx` form.
  *
  * Normalization steps (all pure, order-independent of side effects):
+ *  0. Convert Persian and Arabic digits to English digits.
  *  1. Strip spaces, dashes, dots, and parentheses (common visual separators).
  *  2. Convert a leading international prefix to the national `0` form:
  *       - `+98xxxxxxxxxx`  -> `0xxxxxxxxxx`
@@ -48,8 +69,11 @@ export function normalizeIranPhone(input: string): string | null {
     return null;
   }
 
+  // 0. Convert Persian/Arabic digits to English
+  const englishInput = toEnglishDigits(input);
+
   // 1. Remove common visual separators (spaces, dashes, dots, parentheses).
-  let digits = input.replace(/[\s().-]/g, '');
+  let digits = englishInput.replace(/[\s().-]/g, '');
 
   // 2. Normalize international prefixes to the national `0` form.
   if (digits.startsWith('+98')) {
@@ -63,3 +87,4 @@ export function normalizeIranPhone(input: string): string | null {
   // 3. Only return the normalized value when it is canonically valid.
   return isValidIranPhone(digits) ? digits : null;
 }
+
