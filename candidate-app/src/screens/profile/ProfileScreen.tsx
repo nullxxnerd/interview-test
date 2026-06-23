@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Animated,
+  Image,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -54,6 +55,7 @@ export function ProfileScreen({ navigation }: ProfileScreenProps): React.ReactEl
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
 
   const [loggingOut, setLoggingOut] = useState<boolean>(false);
+  const [showAvatarEdit, setShowAvatarEdit] = useState<boolean>(false);
 
   // Fade-in animation
   const fadeAnim = React.useRef(new Animated.Value(0)).current;
@@ -177,13 +179,34 @@ export function ProfileScreen({ navigation }: ProfileScreenProps): React.ReactEl
         >
           {/* ─── Profile Header ─── */}
           <View style={styles.headerSection}>
-            <View style={[
-              styles.avatarRing,
-              user?.isSubscribed && styles.avatarRingSubscribed,
-            ]}>
-              <View style={styles.avatarCircle}>
-                <Ionicons name="person" size={38} color={theme.colors.textMuted} />
+            <View style={styles.avatarContainer}>
+              <View style={[
+                styles.avatarRing,
+                user?.isSubscribed && styles.avatarRingSubscribed,
+              ]}>
+                <View style={styles.avatarCircle}>
+                  {user?.avatar ? (
+                    <Image
+                      source={{ uri: user.avatar }}
+                      style={styles.avatarImage}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <Ionicons name="person" size={38} color={theme.colors.textMuted} />
+                  )}
+                </View>
               </View>
+              
+              {/* Edit Icon Overlay */}
+              <TouchableOpacity
+                style={styles.avatarEditBadge}
+                activeOpacity={0.8}
+                onPress={() => setShowAvatarEdit(prev => !prev)}
+                accessibilityLabel="ویرایش تصویر آواتار"
+                accessibilityRole="button"
+              >
+                <Ionicons name="camera" size={16} color="#FFFFFF" />
+              </TouchableOpacity>
             </View>
 
             <Text style={styles.phoneText} testID="profile-phone">
@@ -204,35 +227,21 @@ export function ProfileScreen({ navigation }: ProfileScreenProps): React.ReactEl
             </View>
           </View>
 
-          {/* ─── Stats Row (Instagram-style) ─── */}
-          <View style={styles.statsRow}>
-            <TouchableOpacity
-              style={styles.statItem}
-              activeOpacity={0.6}
-              onPress={() => navigation?.navigate('Favorites')}
-            >
-              <Ionicons name="heart" size={22} color="#FF3B5C" />
-              <Text style={styles.statLabel}>علاقه‌مندی‌ها</Text>
-            </TouchableOpacity>
-
-            <View style={styles.statDivider} />
-
-            <TouchableOpacity
-              style={styles.statItem}
-              activeOpacity={0.6}
-              onPress={() => navigation?.navigate('Wishlist')}
-            >
-              <Ionicons name="bookmark" size={22} color={theme.colors.accent} />
-              <Text style={styles.statLabel}>لیست خرید</Text>
-            </TouchableOpacity>
-
-            <View style={styles.statDivider} />
-
-            <View style={styles.statItem}>
-              <Text style={styles.statCount}>
-                {balance != null ? String(balance) : '۰'}
-              </Text>
-              <Text style={styles.statLabel}>🪙 سکه</Text>
+          {/* ─── Wallet Balance Card ─── */}
+          <View style={styles.walletCard}>
+            <View style={styles.walletHeader}>
+              <View style={styles.walletIconContainer}>
+                <Text style={styles.walletIcon}>🪙</Text>
+              </View>
+              <View style={styles.walletInfo}>
+                <Text style={styles.walletLabel}>موجودی سکه‌های شما</Text>
+                <Text style={styles.walletBalanceText}>
+                  {balance != null ? String(balance) : '۰'} <Text style={styles.walletCoinText}>سکه</Text>
+                </Text>
+              </View>
+            </View>
+            <View style={styles.walletBadge}>
+              <Text style={styles.walletBadgeText}>قابل استفاده برای خرید محتوا</Text>
             </View>
           </View>
 
@@ -256,12 +265,12 @@ export function ProfileScreen({ navigation }: ProfileScreenProps): React.ReactEl
               >
                 <Ionicons
                   name="chevron-back"
-                  size={18}
+                  size={16}
                   color={theme.colors.textMuted}
                 />
                 <View style={styles.menuRowContent}>
                   <Text style={styles.menuRowLabel}>{item.label}</Text>
-                  <View style={[styles.menuIconCircle, { backgroundColor: `${item.iconColor}15` }]}>
+                  <View style={[styles.menuIconCircle, { backgroundColor: `${item.iconColor}12` }]}>
                     <Ionicons name={item.icon} size={18} color={item.iconColor} />
                   </View>
                 </View>
@@ -271,7 +280,7 @@ export function ProfileScreen({ navigation }: ProfileScreenProps): React.ReactEl
 
           {/* ─── Account Settings ─── */}
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>حساب کاربری</Text>
+            <Text style={styles.sectionTitle}>تنظیمات حساب</Text>
           </View>
           <View style={styles.menuGroup}>
             {/* Role Info */}
@@ -282,13 +291,40 @@ export function ProfileScreen({ navigation }: ProfileScreenProps): React.ReactEl
               <Text style={styles.infoLabel}>نقش کاربری</Text>
             </View>
 
-            {/* Avatar URL Input */}
-            <View style={styles.avatarInputSection}>
-              <Text style={styles.avatarInputLabel}>آدرس تصویر آواتار</Text>
+            {/* Toggle Avatar Edit Row */}
+            <TouchableOpacity
+              style={[styles.menuRow, styles.menuRowLast]}
+              activeOpacity={0.6}
+              onPress={() => setShowAvatarEdit(prev => !prev)}
+            >
+              <Ionicons
+                name={showAvatarEdit ? 'chevron-up' : 'chevron-down'}
+                size={16}
+                color={theme.colors.textMuted}
+              />
+              <View style={styles.menuRowContent}>
+                <Text style={styles.menuRowLabel}>تغییر تصویر پروفایل</Text>
+                <View style={[styles.menuIconCircle, { backgroundColor: `${theme.colors.accent}12` }]}>
+                  <Ionicons name="camera-outline" size={18} color={theme.colors.accent} />
+                </View>
+              </View>
+            </TouchableOpacity>
+          </View>
+
+          {/* ─── Collapsible Avatar Editor ─── */}
+          {showAvatarEdit && (
+            <View style={styles.avatarEditContainer}>
+              <View style={styles.avatarEditHeader}>
+                <Ionicons name="link-outline" size={18} color={theme.colors.textSecondary} />
+                <Text style={styles.avatarEditTitle}>تغییر تصویر پروفایل</Text>
+              </View>
+              
+              <Text style={styles.avatarInputLabel}>آدرس اینترنتی تصویر جدید خود را وارد کنید:</Text>
+              
               <Input
                 value={avatarDraft}
                 onChangeText={setAvatarDraft}
-                placeholder="https://..."
+                placeholder="https://example.com/avatar.jpg"
                 autoComplete="off"
                 editable={!saving}
                 textAlign="left"
@@ -313,16 +349,25 @@ export function ProfileScreen({ navigation }: ProfileScreenProps): React.ReactEl
                 </View>
               ) : null}
 
-              <Button
-                title="ذخیره تغییرات"
-                onPress={handleSave}
-                loading={saving}
-                variant="accent"
-                style={styles.saveBtn}
-                testID="profile-save"
-              />
+              <View style={styles.avatarEditActions}>
+                <Button
+                  title="انصراف"
+                  onPress={() => setShowAvatarEdit(false)}
+                  variant="secondary"
+                  style={styles.cancelBtn}
+                  disabled={saving}
+                />
+                <Button
+                  title="ذخیره تغییرات"
+                  onPress={handleSave}
+                  loading={saving}
+                  variant="accent"
+                  style={styles.saveBtn}
+                  testID="profile-save"
+                />
+              </View>
             </View>
-          </View>
+          )}
 
           {/* ─── Logout ─── */}
           <View style={styles.logoutSection}>
@@ -368,26 +413,50 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: theme.spacing.xl,
   },
+  avatarContainer: {
+    position: 'relative',
+    marginBottom: theme.spacing.md,
+  },
   avatarRing: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
+    width: 104,
+    height: 104,
+    borderRadius: 52,
     borderWidth: 3,
     borderColor: theme.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: theme.spacing.md,
+    backgroundColor: '#FFFFFF',
   },
   avatarRingSubscribed: {
-    borderColor: theme.colors.primary,
+    borderColor: theme.colors.warning, // Beautiful amber/gold border for premium members
   },
   avatarCircle: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
+    width: 92,
+    height: 92,
+    borderRadius: 46,
     backgroundColor: theme.colors.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
+  },
+  avatarEditBadge: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    backgroundColor: theme.colors.accent,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    borderBottomWidth: 3,
+    borderBottomColor: theme.colors.accentDark,
   },
   phoneText: {
     fontSize: theme.typography.sizes.xl,
@@ -403,15 +472,17 @@ const styles = StyleSheet.create({
   statusBadgePremium: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 215, 0, 0.12)',
+    backgroundColor: 'rgba(255, 200, 0, 0.12)',
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.xs + 2,
     borderRadius: theme.radius.round,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 200, 0, 0.25)',
   },
   statusBadgePremiumText: {
     fontSize: theme.typography.sizes.xs,
-    fontWeight: theme.typography.weights.semibold,
-    color: '#FFD700',
+    fontWeight: theme.typography.weights.bold,
+    color: '#D4AF37', // Gold text
     marginLeft: 6,
   },
   statusBadgeRegular: {
@@ -419,6 +490,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.xs + 2,
     borderRadius: theme.radius.round,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
   },
   statusBadgeRegularText: {
     fontSize: theme.typography.sizes.xs,
@@ -426,38 +499,66 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
   },
 
-  /* ── Stats Row (Instagram-style) ── */
-  statsRow: {
-    flexDirection: 'row-reverse',
+  /* ── Wallet Card ── */
+  walletCard: {
+    flexDirection: 'column',
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radius.lg,
     padding: theme.spacing.lg,
     marginBottom: theme.spacing.xl,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    alignItems: 'center',
+    borderBottomWidth: 4,
+    borderBottomColor: theme.colors.border,
   },
-  statItem: {
-    flex: 1,
+  walletHeader: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  walletIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255, 200, 0, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
   },
-  statCount: {
-    fontSize: theme.typography.sizes.lg,
-    fontWeight: theme.typography.weights.bold,
-    color: theme.colors.primary,
+  walletIcon: {
+    fontSize: 22,
   },
-  statLabel: {
+  walletInfo: {
+    flex: 1,
+    marginRight: theme.spacing.md,
+  },
+  walletLabel: {
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.medium,
     color: theme.colors.textSecondary,
-    textAlign: 'center',
+    textAlign: 'right',
   },
-  statDivider: {
-    width: 1,
-    height: 32,
-    backgroundColor: theme.colors.border,
+  walletBalanceText: {
+    fontSize: theme.typography.sizes.xl,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.textPrimary,
+    textAlign: 'right',
+    marginTop: 2,
+  },
+  walletCoinText: {
+    fontSize: theme.typography.sizes.sm,
+    fontWeight: theme.typography.weights.medium,
+    color: theme.colors.primary,
+  },
+  walletBadge: {
+    marginTop: theme.spacing.md,
+    paddingTop: theme.spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+    alignItems: 'center',
+  },
+  walletBadgeText: {
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.textMuted,
   },
 
   /* ── Section Headers ── */
@@ -469,14 +570,13 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.semibold,
+    fontWeight: theme.typography.weights.bold,
     color: theme.colors.textSecondary,
     textAlign: 'right',
-    textTransform: 'uppercase' as const,
     letterSpacing: 0.5,
   },
 
-  /* ── Menu Groups (iOS Settings style) ── */
+  /* ── Menu Groups ── */
   menuGroup: {
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radius.lg,
@@ -484,6 +584,8 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.xl,
     borderWidth: 1,
     borderColor: theme.colors.border,
+    borderBottomWidth: 4,
+    borderBottomColor: theme.colors.border,
   },
   menuRow: {
     flexDirection: 'row-reverse',
@@ -503,16 +605,16 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   menuIconCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: theme.spacing.md,
   },
   menuRowLabel: {
     fontSize: theme.typography.sizes.md,
-    fontWeight: theme.typography.weights.medium,
+    fontWeight: theme.typography.weights.semibold,
     color: theme.colors.textPrimary,
     flex: 1,
     textAlign: 'right',
@@ -531,15 +633,35 @@ const styles = StyleSheet.create({
   infoLabel: {
     fontSize: theme.typography.sizes.sm,
     color: theme.colors.textPrimary,
-    fontWeight: theme.typography.weights.medium,
+    fontWeight: theme.typography.weights.semibold,
   },
   infoValue: {
     fontSize: theme.typography.sizes.sm,
     color: theme.colors.textSecondary,
-    fontWeight: theme.typography.weights.regular,
+    fontWeight: theme.typography.weights.medium,
   },
-  avatarInputSection: {
+
+  /* ── Collapsible Avatar Editor ── */
+  avatarEditContainer: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.lg,
     padding: theme.spacing.lg,
+    marginBottom: theme.spacing.xl,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderBottomWidth: 4,
+    borderBottomColor: theme.colors.border,
+  },
+  avatarEditHeader: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    marginBottom: theme.spacing.md,
+    gap: 8,
+  },
+  avatarEditTitle: {
+    fontSize: theme.typography.sizes.md,
+    fontWeight: theme.typography.weights.bold,
+    color: theme.colors.textPrimary,
   },
   avatarInputLabel: {
     fontSize: theme.typography.sizes.sm,
@@ -566,8 +688,16 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     flex: 1,
   },
-  saveBtn: {
+  avatarEditActions: {
+    flexDirection: 'row',
+    gap: theme.spacing.md,
     marginTop: theme.spacing.md,
+  },
+  cancelBtn: {
+    flex: 1,
+  },
+  saveBtn: {
+    flex: 2,
   },
 
   /* ── Logout ── */
@@ -578,17 +708,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 75, 75, 0.08)',
-    borderRadius: theme.radius.lg,
-    paddingVertical: theme.spacing.md + 2,
+    backgroundColor: '#FFFFFF',
+    borderRadius: theme.radius.md,
+    paddingVertical: theme.spacing.md,
     paddingHorizontal: theme.spacing.lg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 75, 75, 0.2)',
+    borderColor: '#FFD8D8',
+    borderBottomWidth: 4,
+    borderBottomColor: '#FFB8B8',
     gap: 8,
   },
   logoutText: {
     fontSize: theme.typography.sizes.md,
-    fontWeight: theme.typography.weights.semibold,
+    fontWeight: theme.typography.weights.bold,
     color: theme.colors.error,
   },
 });

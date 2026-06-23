@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import {
-  Dimensions,
   FlatList,
   Image,
   ImageBackground,
@@ -12,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { TodayCardSlider } from '../../components/TodayCardSlider';
 
 import * as gamesApi from '../../api/games.api';
 import * as watchHistoryApi from '../../api/watchHistory.api';
@@ -30,7 +30,6 @@ const partyGame2 = { uri: 'https://images.unsplash.com/photo-1606167668584-78701
 const partyGame3 = { uri: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?w=400' };
 const partyGame4 = { uri: 'https://images.unsplash.com/photo-1585504198199-20277593b94f?w=400' };
 const logoImg = require('../../assets/images/logo_wide.png');
-const { width: screenWidth } = Dimensions.get('window');
 
 export type DiscoverScreenProps = {
   navigation: any;
@@ -47,15 +46,10 @@ export function DiscoverScreen({ navigation }: DiscoverScreenProps): React.React
   const user = useAuthStore((state) => state.user);
 
   const [selectedTag, setSelectedTag] = useState<string>('همه');
-  const [activeSlideIndex, setActiveSlideIndex] = useState<number>(0);
   const [featuredGames, setFeaturedGames] = useState<Game[]>([]);
   const [continueWatching, setContinueWatching] = useState<WatchHistoryItem[]>([]);
   const [categoryGroups, setCategoryGroups] = useState<CategoryGroup[]>([]);
   const [searchResults, setSearchResults] = useState<Game[]>([]);
-
-  useEffect(() => {
-    setActiveSlideIndex(0);
-  }, [selectedTag]);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<ApiError | null>(null);
@@ -526,60 +520,11 @@ export function DiscoverScreen({ navigation }: DiscoverScreenProps): React.React
             >
               {/* Featured Section (Today Card Slider) */}
               {filteredFeaturedGames.length > 0 ? (
-                <View style={styles.sliderSection}>
-                  <FlatList
-                    data={filteredFeaturedGames}
-                    keyExtractor={(item) => item.id}
-                    horizontal
-                    pagingEnabled
-                    showsHorizontalScrollIndicator={false}
-                    inverted
-                    snapToAlignment="center"
-                    decelerationRate="fast"
-                    onMomentumScrollEnd={(event) => {
-                      const slideWidth = event.nativeEvent.layoutMeasurement.width || screenWidth;
-                      const offset = event.nativeEvent.contentOffset.x;
-                      const index = Math.round(offset / slideWidth);
-                      setActiveSlideIndex(index);
-                    }}
-                    renderItem={({ item }) => {
-                      const originalIndex = featuredGames.findIndex((g) => g.id === item.id);
-                      const priceOptions = ['۳۹,۰۰۰ تومان', '۵۹,۰۰۰ تومان', '۷۹,۰۰۰ تومان', 'رایگان'];
-                      const price = priceOptions[originalIndex % priceOptions.length];
-                      const isPreOrder = originalIndex % 3 === 1;
-                      const badges = getGameBadges(originalIndex);
-                      const gameImage = getGameImage(originalIndex, badges, item.thumbnail);
-
-                      return (
-                        <View style={styles.todaySlideWrapper}>
-                          <TodayCard
-                            game={item}
-                            onPress={(g) => navigateToDetail(g)}
-                            price={price}
-                            isPreOrder={isPreOrder}
-                            badges={badges}
-                            image={gameImage}
-                            testID={`discover-featured-${item.id}`}
-                          />
-                        </View>
-                      );
-                    }}
-                  />
-                  {/* Pagination Dots */}
-                  {filteredFeaturedGames.length > 1 && (
-                    <View style={styles.paginationDotsContainer}>
-                      {filteredFeaturedGames.map((_, idx) => (
-                        <View
-                          key={idx}
-                          style={[
-                            styles.paginationDot,
-                            activeSlideIndex === idx && styles.paginationDotActive,
-                          ]}
-                        />
-                      ))}
-                    </View>
-                  )}
-                </View>
+                <TodayCardSlider
+                  filteredGames={filteredFeaturedGames}
+                  allFeaturedGames={featuredGames}
+                  onPressGame={(g) => navigateToDetail(g)}
+                />
               ) : (
                 selectedTag !== 'همه' && (
                   <View style={styles.emptyFeaturedContainer}>
@@ -818,30 +763,7 @@ const styles = StyleSheet.create({
   sectionContainer: {
     marginTop: theme.spacing.xl,
   },
-  sliderSection: {
-    marginTop: theme.spacing.md,
-  },
-  todaySlideWrapper: {
-    width: screenWidth,
-  },
-  paginationDotsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: theme.spacing.sm,
-    marginBottom: theme.spacing.md,
-    gap: 6,
-  },
-  paginationDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#D1D1D6',
-  },
-  paginationDotActive: {
-    width: 16,
-    backgroundColor: theme.colors.primary,
-  },
+
   sectionHeader: {
     color: theme.colors.textPrimary,
     fontSize: theme.typography.sizes.lg,
@@ -958,7 +880,7 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   categoryCard: {
-    width: 160,
+    width: 180,
     marginLeft: theme.spacing.md,
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radius.md,
@@ -969,7 +891,7 @@ const styles = StyleSheet.create({
   },
   categoryImageWrapper: {
     width: '100%',
-    height: 90,
+    height: 110,
     position: 'relative',
     backgroundColor: theme.colors.surfaceElevated,
   },

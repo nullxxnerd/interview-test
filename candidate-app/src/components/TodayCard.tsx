@@ -78,14 +78,6 @@ export function TodayCard({
               </Text>
             </View>
           </View>
-
-          {/* Titles */}
-          <Text style={styles.cardMainTitle} numberOfLines={2}>
-            {display.title}
-          </Text>
-          <Text style={styles.cardSubtitle} numberOfLines={2}>
-            {game.description || 'آموزش ویدئویی بازی سنتی و بومی با کیفیت بالا'}
-          </Text>
         </View>
 
         {/* Translucent Bottom Banner */}
@@ -156,7 +148,6 @@ const styles = StyleSheet.create({
   cardHeader: {
     padding: theme.spacing.lg,
     paddingTop: theme.spacing.xl,
-    backgroundColor: 'rgba(0, 0, 0, 0.35)', // Dark overlay for text legibility
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
   },
@@ -164,7 +155,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: theme.spacing.md,
   },
   tagBadge: {
     flexDirection: 'row-reverse',
@@ -182,21 +172,7 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.bold,
   },
-  cardMainTitle: {
-    color: '#FFFFFF',
-    fontSize: theme.typography.sizes.lg,
-    fontWeight: theme.typography.weights.bold,
-    lineHeight: 24,
-    marginBottom: theme.spacing.xs,
-    textAlign: 'right',
-  },
-  cardSubtitle: {
-    color: 'rgba(255, 255, 255, 0.85)',
-    fontSize: theme.typography.sizes.xs,
-    fontWeight: theme.typography.weights.medium,
-    lineHeight: 16,
-    textAlign: 'right',
-  },
+
   cardBottomBanner: {
     flexDirection: 'row-reverse',
     justifyContent: 'space-between',

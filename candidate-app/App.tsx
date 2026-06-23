@@ -19,19 +19,48 @@
  */
 
 import React, { useEffect } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useFonts } from 'expo-font';
 
 import { useAuthStore } from '@/store/authStore';
 import RootNavigator from '@/navigation/RootNavigator';
+import { initGlobalFonts } from '@/theme/fonts';
+
+// Initialize global font overrides
+initGlobalFonts();
 
 export default function App(): React.ReactElement {
+  const [fontsLoaded] = useFonts({
+    'Estedad-Thin': require('./src/assets/font/Estedad-Thin.ttf'),
+    'Estedad-ExtraLight': require('./src/assets/font/Estedad-ExtraLight.ttf'),
+    'Estedad-Light': require('./src/assets/font/Estedad-Light.ttf'),
+    'Estedad-Regular': require('./src/assets/font/Estedad-Regular.ttf'),
+    'Estedad-Medium': require('./src/assets/font/Estedad-Medium.ttf'),
+    'Estedad-SemiBold': require('./src/assets/font/Estedad-SemiBold.ttf'),
+    'Estedad-Bold': require('./src/assets/font/Estedad-Bold.ttf'),
+    'Estedad-ExtraBold': require('./src/assets/font/Estedad-ExtraBold.ttf'),
+    'Estedad-Black': require('./src/assets/font/Estedad-Black.ttf'),
+  });
+
+  const authStatus = useAuthStore((s) => s.status);
+
   useEffect(() => {
     // Restore a persisted session once on launch. Reading the action off
     // `getState()` keeps this effect's dependency list empty so it runs a
     // single time for the lifetime of the app.
     void useAuthStore.getState().hydrate();
   }, []);
+
+  // Show a neutral splash screen until both the fonts are loaded and the auth store has hydrated
+  if (!fontsLoaded || authStatus === 'unknown') {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F7F7F8' }} testID="root-splash">
+        <ActivityIndicator size="large" color="#FF7A00" />
+      </View>
+    );
+  }
 
   return (
     <SafeAreaProvider>

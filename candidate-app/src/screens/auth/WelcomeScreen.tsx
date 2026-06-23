@@ -73,11 +73,10 @@ export function WelcomeScreen({ navigation }: { navigation: any }): React.ReactE
                 <SvgText
                   fill="url(#textGrad)"
                   fontSize={28}
-                  fontWeight="bold"
                   x="50%"
                   y="30"
                   textAnchor="middle"
-                  fontFamily="System"
+                  fontFamily="Estedad-Bold"
                 >
                   شروع از اینجا
                 </SvgText>
