@@ -82,19 +82,20 @@ Modified the response interceptor in client.ts to capture the newly generated ac
 
 ## BUG-04
 
-**Symptom:** _See `BUGS.md` (BUG-04)._
+**Symptom:** _Toggling a favorite shows it as favorited, then it silently flips back / the wrong game gets favorited._
 
 ### Root cause
-TODO
+In favoritesReducer.ts, the revert helper (which rolls back optimistic state updates when network requests fail) is defined but returns the list of games exactly as is (return games.map((game) => game)). It never resets the targeted game's isFavorite flag to its previous boolean value.
 
 ### Applied fix
-TODO
+Modified the revert function in favoritesReducer.ts to call applyToggle(games, gameId, prevValue), resetting the game's favorite state to prevValue on failure.
 
 ### AI-assisted vs hand-written split
-TODO
+- Investigation: AI-assisted — identified that revert returned unchanged mapped items.
+- Fix: Hand-written.
 
 ### Commit reference
-TODO _(e.g. `fix(...): ... (BUG-04)`)_
+`fix(favorites): implement correct state rollback in revert reducer (BUG-04)`
 
 ---
 

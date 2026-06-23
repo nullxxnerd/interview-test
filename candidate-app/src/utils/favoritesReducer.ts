@@ -93,5 +93,5 @@ export function revert(
   gameId: string,
   prevValue: boolean
 ): FavoritableGame[] {
-  return games.map((game) => game);
+  return applyToggle(games, gameId, prevValue);
 }
