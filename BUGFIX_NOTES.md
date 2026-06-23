@@ -120,16 +120,19 @@ Modified toDisplayGame in gameDisplay.ts to derive category and difficulty value
 
 ## BUG-06
 
-**Symptom:** _See `BUGS.md` (BUG-06)._
+**Symptom:** _The catalog spinner never disappears even after data loads (or it crashes on empty results)._
 
 ### Root cause
-TODO
+1. In loadFirstPage of CatalogScreen.tsx, the catch block does not invoke setLoading(false). If a request fails, loading remains true forever.
+2. If the response returns an empty or undefined data list, normalizeListResult or items.length crashes because it tries to read properties on undefined items.
 
 ### Applied fix
-TODO
+1. Added a finally block in loadFirstPage to guarantee that setLoading(false) is always invoked.
+2. Updated normalizeListResult to safely default items to [] and total to null if the response object or its inner list is missing.
 
 ### AI-assisted vs hand-written split
-TODO
+- Investigation: AI-assisted — spotted the unhandled catch state loading leak and the crash vector in normalizeListResult.
+- Fix: AI-assisted — generated the finally block restructuring.
 
 ### Commit reference
-TODO _(e.g. `fix(...): ... (BUG-06)`)_
+`fix(catalog): handle catalog fetch failures and empty items safely (BUG-06)`
