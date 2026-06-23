@@ -169,6 +169,7 @@ export function TikTokVideoItem({
 
   const isFocused = useIsFocused();
   const videoRef = useRef<ExpoVideo | null>(null);
+  const webVideoRef = useRef<HTMLVideoElement | null>(null);
 
   // Auto-play when this item becomes active and screen is focused
   useEffect(() => {
@@ -188,11 +189,20 @@ export function TikTokVideoItem({
 
   // Sync isPlaying state to the video player imperatively
   useEffect(() => {
+    if (Platform.OS === 'web') {
+      if (isPlaying) {
+        webVideoRef.current?.play().catch(() => { });
+      } else {
+        webVideoRef.current?.pause();
+      }
+      return;
+    }
+
     if (videoRef.current) {
       if (isPlaying) {
-        videoRef.current.playAsync().catch(() => {});
+        videoRef.current.playAsync().catch(() => { });
       } else {
-        videoRef.current.pauseAsync().catch(() => {});
+        videoRef.current.pauseAsync().catch(() => { });
       }
     }
   }, [isPlaying]);
@@ -223,7 +233,7 @@ export function TikTokVideoItem({
   useEffect(() => {
     if (isPlaying && gate.canPlay) {
       intervalRef.current = setInterval(() => {
-        watchHistoryApi.record(video.id, progressRef.current).catch(() => {});
+        watchHistoryApi.record(video.id, progressRef.current).catch(() => { });
       }, WATCH_PROGRESS_INTERVAL_MS);
     }
     return () => {
@@ -248,6 +258,16 @@ export function TikTokVideoItem({
 
   // Dynamic stable mock price based on video ID
   const mockPrice = useRef(((video.id.split('').reduce((acc: number, c: string) => acc + c.charCodeAt(0), 0) % 5) + 3) * 10000 + 9000).current;
+
+  // Sidebar spring animations scales
+  const likeScale = useRef(new Animated.Value(1)).current;
+  const favoriteScale = useRef(new Animated.Value(1)).current;
+  const commentScale = useRef(new Animated.Value(1)).current;
+  const avatarScale = useRef(new Animated.Value(1)).current;
+
+  // Center play indicator animations
+  const playScale = useRef(new Animated.Value(1)).current;
+  const playOpacity = useRef(new Animated.Value(0)).current;
 
   // Spinning disc animation value
   const spinValue = useRef(new Animated.Value(0)).current;
@@ -277,6 +297,51 @@ export function TikTokVideoItem({
     outputRange: ['0deg', '360deg'],
   });
 
+  // Helper to execute spring scale pops on press
+  const animateButton = useCallback((animValue: Animated.Value) => {
+    animValue.setValue(0.75);
+    Animated.spring(animValue, {
+      toValue: 1.0,
+      friction: 4,
+      tension: 60,
+      useNativeDriver: true,
+    }).start();
+  }, []);
+
+  // Handle center play/pause visual pops
+  useEffect(() => {
+    if (isPlaying) {
+      playScale.setValue(0.85);
+      playOpacity.setValue(1);
+      Animated.parallel([
+        Animated.timing(playScale, {
+          toValue: 1.4,
+          duration: 350,
+          useNativeDriver: true,
+        }),
+        Animated.timing(playOpacity, {
+          toValue: 0,
+          duration: 350,
+          useNativeDriver: true,
+        })
+      ]).start();
+    } else {
+      Animated.parallel([
+        Animated.spring(playScale, {
+          toValue: 1.0,
+          friction: 6,
+          tension: 40,
+          useNativeDriver: true,
+        }),
+        Animated.timing(playOpacity, {
+          toValue: 1,
+          duration: 200,
+          useNativeDriver: true,
+        })
+      ]).start();
+    }
+  }, [isPlaying]);
+
   // Load comments & reset like when active video changes
   useEffect(() => {
     setComments(getInitialComments(video.id));
@@ -284,8 +349,9 @@ export function TikTokVideoItem({
   }, [video.id]);
 
   const toggleLike = useCallback(() => {
+    animateButton(likeScale);
     setIsLiked((prev) => !prev);
-  }, []);
+  }, [animateButton, likeScale]);
 
   const handleAddComment = useCallback(() => {
     if (!newCommentText.trim()) return;
@@ -329,11 +395,12 @@ export function TikTokVideoItem({
     favoritesApi
       .check(gameId)
       .then((res) => setIsFavorite(res.isFavorite))
-      .catch(() => {});
+      .catch(() => { });
   }, [gameId]);
 
   const toggleFavorite = useCallback(async () => {
     if (favBusy || !gameId) return;
+    animateButton(favoriteScale);
     const wasFav = isFavorite;
     setIsFavorite(!wasFav); // optimistic
     setFavBusy(true);
@@ -348,7 +415,7 @@ export function TikTokVideoItem({
     } finally {
       setFavBusy(false);
     }
-  }, [favBusy, gameId, isFavorite]);
+  }, [favBusy, gameId, isFavorite, animateButton, favoriteScale]);
 
   const toggleWishlist = useCallback(async () => {
     if (wishBusy) return;
@@ -357,6 +424,16 @@ export function TikTokVideoItem({
     // The favorites API doubles as the wishlist mechanism in this app
     setTimeout(() => setWishBusy(false), 300);
   }, [wishBusy]);
+
+  const handleCommentPress = useCallback(() => {
+    animateButton(commentScale);
+    setCommentModalVisible(true);
+  }, [animateButton, commentScale]);
+
+  const handleAvatarPress = useCallback(() => {
+    animateButton(avatarScale);
+    onViewGuide?.(gameId);
+  }, [animateButton, avatarScale, onViewGuide, gameId]);
 
   // -- Helpers -------------------------------------------------------------
   const formatTime = (secs: number) => {
@@ -423,22 +500,41 @@ export function TikTokVideoItem({
       {/* Real Video Player playing test.mp4 by default */}
       {isActive && gate.canPlay && (
         <View style={styles.videoWrapper}>
-          <ExpoVideo
-            ref={videoRef}
-            source={require('../../../public/test.mp4')}
-            rate={1.0}
-            volume={1.0}
-            isMuted={false}
-            resizeMode={ResizeMode.CONTAIN}
-            shouldPlay={isPlaying}
-            isLooping
-            style={[styles.videoPlayer, { width, height }]}
-            onPlaybackStatusUpdate={(status) => {
-              if (status.isLoaded) {
-                setCurrentTime(Math.floor(status.positionMillis / 1000));
-              }
-            }}
-          />
+          {Platform.OS === 'web' ? (
+            <video
+              ref={webVideoRef}
+              src="/test.mp4"
+              loop
+              playsInline
+              style={{
+                width: '100%',
+                height: '100%',
+                display: 'block',
+                backgroundColor: '#000',
+                objectFit: 'contain',
+              }}
+              onTimeUpdate={(event) => {
+                setCurrentTime(Math.floor(event.currentTarget.currentTime));
+              }}
+            />
+          ) : (
+            <ExpoVideo
+              ref={videoRef}
+              source={require('../../../public/test.mp4')}
+              rate={1.0}
+              volume={1.0}
+              isMuted={false}
+              resizeMode={ResizeMode.CONTAIN}
+              shouldPlay={isPlaying}
+              isLooping
+              style={[styles.videoPlayer, { width, height }]}
+              onPlaybackStatusUpdate={(status) => {
+                if (status.isLoaded) {
+                  setCurrentTime(Math.floor(status.positionMillis / 1000));
+                }
+              }}
+            />
+          )}
         </View>
       )}
 
@@ -449,12 +545,19 @@ export function TikTokVideoItem({
         onPress={handlePlayToggle}
         testID="tiktok-play-trigger"
       >
-        {/* Center play/pause indicator — only when paused */}
-        {!isPlaying && (
-          <View style={styles.centerPlayCircle}>
-            <Play size={52} color="#fff" fill="#fff" style={{ marginLeft: 4 }} />
-          </View>
-        )}
+        {/* Center play/pause indicator — animated scale and opacity */}
+        <Animated.View
+          style={[
+            styles.centerPlayCircle,
+            {
+              transform: [{ scale: playScale }],
+              opacity: playOpacity,
+            },
+          ]}
+          pointerEvents="none"
+        >
+          <Play size={52} color="#fff" fill="#fff" style={{ marginLeft: 6 }} />
+        </Animated.View>
       </TouchableOpacity>
 
       {/* Top Navigation Overlay */}
@@ -471,92 +574,112 @@ export function TikTokVideoItem({
             <Text style={styles.topHeaderTabText}>دنبال می‌کنید</Text>
           </TouchableOpacity>
         </View>
-        <TouchableOpacity style={styles.topHeaderIcon}>
-          <Tv size={22} color="#fff" />
-        </TouchableOpacity>
-      </View>
 
-      {/* Close Button at top of screen (conditional) */}
-      {!hideCloseButton && (
-        <TouchableOpacity
-          onPress={onClose}
-          style={styles.topCloseButton}
-          testID="tiktok-close"
-        >
-          <X size={26} color="#fff" />
-        </TouchableOpacity>
-      )}
+        {hideCloseButton ? (
+          <TouchableOpacity style={styles.topHeaderIcon}>
+            <Tv size={22} color="#fff" />
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            onPress={onClose}
+            style={styles.topHeaderIcon}
+            testID="tiktok-close"
+          >
+            <X size={22} color="#fff" />
+          </TouchableOpacity>
+        )}
+      </View>
 
       {/* Action sidebar (visually floats on the right edge, bottom-aligned) */}
       <View style={styles.sidebar}>
         {/* Game/Creator Avatar with Orange Plus badge */}
-        <TouchableOpacity
-          onPress={() => onViewGuide?.(gameId)}
-          activeOpacity={0.8}
-          style={styles.profileContainer}
-        >
-          <View style={styles.profileAvatarBorder}>
-            <View style={[styles.profileAvatar, { backgroundColor: theme.colors.primary }]}>
-              <Text style={styles.profileAvatarLetter}>
-                {gameTitle.substring(0, 1)}
-              </Text>
+        <Animated.View style={{ transform: [{ scale: avatarScale }] }}>
+          <TouchableOpacity
+            onPress={handleAvatarPress}
+            activeOpacity={0.8}
+            style={styles.profileContainer}
+          >
+            <View style={styles.profileAvatarBorder}>
+              <View style={[styles.profileAvatar, { backgroundColor: theme.colors.primary }]}>
+                <Text style={styles.profileAvatarLetter}>
+                  {gameTitle.substring(0, 1)}
+                </Text>
+              </View>
             </View>
-          </View>
-          <View style={styles.profilePlusIcon}>
-            <Plus size={10} color="#fff" strokeWidth={4} />
-          </View>
-        </TouchableOpacity>
+            <View style={styles.profilePlusIcon}>
+              <Plus size={10} color="#fff" strokeWidth={4} />
+            </View>
+          </TouchableOpacity>
+        </Animated.View>
 
         {/* Like action */}
-        <TouchableOpacity
-          onPress={toggleLike}
-          style={styles.sidebarAction}
-          testID="tiktok-like"
-        >
-          <View style={styles.iconCircle}>
-            <Heart
-              size={24}
-              color={isLiked ? '#FF3040' : '#fff'}
-              fill={isLiked ? '#FF3040' : 'transparent'}
-            />
-          </View>
-          <Text style={styles.sidebarLabel}>
-            {isLiked ? (baseLikes + 1) : baseLikes}K
-          </Text>
-        </TouchableOpacity>
+        <Animated.View style={{ transform: [{ scale: likeScale }] }}>
+          <TouchableOpacity
+            onPress={toggleLike}
+            style={styles.sidebarAction}
+            testID="tiktok-like"
+            activeOpacity={0.7}
+          >
+            <View style={styles.iconCircle}>
+              <Heart
+                size={24}
+                color={isLiked ? '#FF3040' : '#fff'}
+                fill={isLiked ? '#FF3040' : 'transparent'}
+              />
+            </View>
+            <Text style={styles.sidebarLabel}>
+              {isLiked ? (baseLikes + 1) : baseLikes}K
+            </Text>
+          </TouchableOpacity>
+        </Animated.View>
 
         {/* Comments trigger */}
-        <TouchableOpacity
-          onPress={() => setCommentModalVisible(true)}
-          style={styles.sidebarAction}
-          testID="tiktok-comments"
-        >
-          <View style={styles.iconCircle}>
-            <MessageCircle size={24} color="#fff" />
-          </View>
-          <Text style={styles.sidebarLabel}>
-            {comments.length}
-          </Text>
-        </TouchableOpacity>
+        <Animated.View style={{ transform: [{ scale: commentScale }] }}>
+          <TouchableOpacity
+            onPress={handleCommentPress}
+            style={styles.sidebarAction}
+            testID="tiktok-comments"
+            activeOpacity={0.7}
+          >
+            <View style={styles.iconCircle}>
+              <MessageCircle size={24} color="#fff" />
+            </View>
+            <Text style={styles.sidebarLabel}>
+              {comments.length}
+            </Text>
+          </TouchableOpacity>
+        </Animated.View>
 
         {/* Favorite (Star) */}
-        <TouchableOpacity
-          onPress={toggleFavorite}
-          style={styles.sidebarAction}
-          disabled={favBusy}
-          testID="tiktok-favorite"
-        >
-          <View style={styles.iconCircle}>
-            <Star
-              size={24}
-              color={isFavorite ? '#FFDF00' : '#fff'}
-              fill={isFavorite ? '#FFDF00' : 'transparent'}
-            />
+        <Animated.View style={{ transform: [{ scale: favoriteScale }] }}>
+          <TouchableOpacity
+            onPress={toggleFavorite}
+            style={styles.sidebarAction}
+            disabled={favBusy}
+            testID="tiktok-favorite"
+            activeOpacity={0.7}
+          >
+            <View style={styles.iconCircle}>
+              <Star
+                size={24}
+                color={isFavorite ? '#FFDF00' : '#fff'}
+                fill={isFavorite ? '#FFDF00' : 'transparent'}
+              />
+            </View>
+            <Text style={styles.sidebarLabel}>
+              {isFavorite ? 'نشان شده' : 'نشان'}
+            </Text>
+          </TouchableOpacity>
+        </Animated.View>
+
+        {/* Spinning Music Disc */}
+        <Animated.View style={[styles.musicDiscContainer, { transform: [{ rotate: spin }] }]}>
+          <View style={styles.musicDiscOuter}>
+            <View style={[styles.musicDiscInner, { backgroundColor: theme.colors.primary }]}>
+              <Music size={12} color="#fff" />
+            </View>
           </View>
-          <Text style={styles.sidebarLabel}>
-            {isFavorite ? 'نشان شده' : 'نشان'}
-          </Text>
-        </TouchableOpacity>
+        </Animated.View>
       </View>
 
       {/* Bottom info & promotion panels (aligned left in RTL visually) */}
@@ -572,7 +695,7 @@ export function TikTokVideoItem({
         {/* Info Text Card with subtle semi-transparent background for readability */}
         <View style={styles.infoTextContainer}>
           {/* Handle / User Name */}
-          <TouchableOpacity onPress={() => onViewGuide?.(gameId)} activeOpacity={0.7}>
+          <TouchableOpacity onPress={handleAvatarPress} activeOpacity={0.7}>
             <Text style={styles.infoHandle}>@jamjoys_{gameTitle.replace(/\s+/g, '')}</Text>
           </TouchableOpacity>
 
@@ -585,31 +708,30 @@ export function TikTokVideoItem({
               {video.description} ... بیشتر
             </Text>
           ) : null}
-          <Text style={styles.timeLabel}>
-            {formatTime(currentTime)} / {formatTime(duration)}
-          </Text>
+
+          {/* Time/duration pill */}
+          <View style={styles.timeBadge}>
+            <Text style={styles.timeLabel}>
+              {formatTime(currentTime)} / {formatTime(duration)}
+            </Text>
+          </View>
         </View>
 
-        {/* Location-style Promotion Banner — price row */}
-        <TouchableOpacity
-          onPress={() => onViewGuide?.(gameId)}
-          style={styles.promoTagContainer}
-          activeOpacity={0.7}
-        >
-          <ShoppingBag size={14} color="#fff" style={styles.promoIcon} />
-          <Text style={styles.promoTagText} numberOfLines={2}>
-            تهیه بازی {gameTitle} • {mockPrice.toLocaleString('fa-IR')} تومان
-          </Text>
-        </TouchableOpacity>
-
-        {/* CTA Button — standalone below the price row */}
-        <TouchableOpacity
-          onPress={() => onBuyGame?.(gameTitle, mockPrice)}
-          style={styles.promoCtaButton}
-          testID="tiktok-promo-cta"
-        >
-          <Text style={styles.promoCtaText}>خرید بازی</Text>
-        </TouchableOpacity>
+        {/* Minimal checkout CTA */}
+        <View style={styles.unifiedPromoCard}>
+          <TouchableOpacity
+            style={styles.unifiedPromoBuyBtn}
+            onPress={() => onBuyGame?.(gameTitle, mockPrice)}
+            activeOpacity={0.8}
+            testID="tiktok-promo-cta"
+          >
+            <ShoppingBag size={15} color="#fff" style={styles.unifiedPromoBuyIcon} />
+            <View style={styles.unifiedPromoBuyCopy}>
+              <Text style={styles.unifiedPromoBuyText}>خرید بازی</Text>
+              <Text style={styles.unifiedPromoPriceText}>{mockPrice.toLocaleString('fa-IR')} ت</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Slide-up Comments Modal */}
@@ -986,18 +1108,18 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end', // RTL
   },
   infoTextContainer: {
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: 'rgba(255, 255, 255, 0.12)',
     alignSelf: 'stretch',
     alignItems: 'flex-end',
-    marginTop: 4,
+    marginTop: 6,
   },
   infoHandle: {
-    color: '#fff',
+    color: theme.colors.primary, // Orange brand color
     fontSize: 15,
     fontWeight: theme.typography.weights.bold,
     textAlign: 'right',
@@ -1008,7 +1130,7 @@ const styles = StyleSheet.create({
   },
   infoTitle: {
     fontSize: theme.typography.sizes.md,
-    fontWeight: theme.typography.weights.semibold,
+    fontWeight: theme.typography.weights.bold,
     color: '#fff',
     textAlign: 'right',
     textShadowColor: 'rgba(0,0,0,0.6)',
@@ -1025,20 +1147,30 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
   },
+  timeBadge: {
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    marginTop: 8,
+    alignSelf: 'flex-start',
+  },
   timeLabel: {
-    fontSize: theme.typography.sizes.xs,
-    color: 'rgba(255,255,255,0.6)',
-    marginTop: 6,
+    fontSize: 10,
+    color: '#fff',
+    fontWeight: '600',
   },
 
   // -- Repost & Location Promotion Tags -------------------------------------
   repostBanner: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.3)',
+    backgroundColor: 'rgba(88, 204, 2, 0.15)',
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(88, 204, 2, 0.3)',
     marginBottom: 8,
     alignSelf: 'flex-end',
   },
@@ -1056,42 +1188,84 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: theme.typography.weights.semibold,
   },
-  promoTagContainer: {
+
+  // -- Unified Promotion Card -----------------------------------------------
+  unifiedPromoCard: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    backgroundColor: 'rgba(88, 204, 2, 0.95)',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginTop: 8,
+    backgroundColor: 'rgba(0, 0, 0, 0.38)',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    padding: 6,
+    marginTop: 10,
     alignSelf: 'stretch',
-    gap: 6,
   },
-  promoIcon: {
-    flexShrink: 0,
-  },
-  promoCtaButton: {
-    backgroundColor: '#fff',
-    borderRadius: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    alignSelf: 'stretch',
+  unifiedPromoInfo: {
+    flex: 1,
+    flexDirection: 'row-reverse',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 6,
+    paddingHorizontal: 6,
   },
-  promoCtaText: {
-    color: '#46A302',
+  unifiedPromoIconCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 122, 0, 0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 10,
+  },
+  unifiedPromoTextContainer: {
+    alignItems: 'flex-end',
+    flex: 1,
+  },
+  unifiedPromoGameTitle: {
     fontSize: 13,
     fontWeight: theme.typography.weights.bold,
-    textAlign: 'center',
-  },
-  promoTagText: {
     color: '#fff',
-    fontSize: 12,
-    fontWeight: theme.typography.weights.semibold,
     textAlign: 'right',
-    flexShrink: 1,
+  },
+  unifiedPromoSubtext: {
+    fontSize: 10,
+    color: 'rgba(255, 255, 255, 0.6)',
+    textAlign: 'right',
+    marginTop: 2,
+  },
+  unifiedPromoDivider: {
+    width: 1,
+    height: 24,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    marginHorizontal: 8,
+  },
+  unifiedPromoBuyBtn: {
+    flex: 1,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 122, 0, 0.92)',
+    borderRadius: 9,
+    minHeight: 42,
+    paddingVertical: 7,
+    paddingHorizontal: 11,
+  },
+  unifiedPromoBuyIcon: {
+    marginLeft: 8,
+  },
+  unifiedPromoBuyCopy: {
+    alignItems: 'flex-end',
+  },
+  unifiedPromoBuyText: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: theme.typography.weights.bold,
+    lineHeight: 17,
+  },
+  unifiedPromoPriceText: {
+    color: 'rgba(255, 255, 255, 0.82)',
+    fontSize: 11,
+    fontWeight: theme.typography.weights.medium,
+    lineHeight: 15,
   },
 
   // -- Progress bar ---------------------------------------------------------

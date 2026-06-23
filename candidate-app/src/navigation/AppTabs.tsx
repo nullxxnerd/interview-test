@@ -1,8 +1,8 @@
 import React from 'react';
-import { Animated } from 'react-native';
+import { Animated, TouchableOpacity } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { getFocusedRouteNameFromRoute, useIsFocused } from '@react-navigation/native';
+import { getFocusedRouteNameFromRoute, useIsFocused, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 
 import DiscoverScreen from '@/screens/discover/DiscoverScreen';
@@ -64,6 +64,35 @@ export type AppTabsParamList = {
 const DiscoverStack = createNativeStackNavigator<DiscoverStackParamList>();
 const CatalogStack = createNativeStackNavigator<CatalogStackParamList>();
 
+/** Custom right-to-left back button component */
+function RtlBackButton(): React.ReactElement | null {
+  const navigation = useNavigation();
+  if (!navigation.canGoBack()) {
+    return null;
+  }
+  return (
+    <TouchableOpacity
+      onPress={() => navigation.goBack()}
+      style={{
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        justifyContent: 'center',
+        alignItems: 'center',
+      }}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel="بازگشت"
+    >
+      <Ionicons
+        name="arrow-back"
+        size={22}
+        color={theme.colors.textPrimary}
+        style={{ transform: [{ rotate: '180deg' }] }}
+      />
+    </TouchableOpacity>
+  );
+}
+
 const headerStyleOptions = {
   headerStyle: {
     backgroundColor: theme.colors.background,
@@ -73,6 +102,9 @@ const headerStyleOptions = {
     fontWeight: theme.typography.weights.bold,
   },
   headerShadowVisible: false,
+  headerTitleAlign: 'center' as const,
+  headerBackVisible: false,
+  headerRight: () => <RtlBackButton />,
 };
 
 function DiscoverNavigator(): React.ReactElement {
@@ -169,17 +201,17 @@ function ProfileNavigator(): React.ReactElement {
       <ProfileStack.Screen
         name="Favorites"
         component={FavoritesScreen}
-        options={{ title: 'علاقه‌مندی‌ها' }}
+        options={{ title: 'علاقه‌مندی‌ها', headerShown: false }}
       />
       <ProfileStack.Screen
         name="Wishlist"
         component={WishlistScreen}
-        options={{ title: 'لیست خرید' }}
+        options={{ title: 'لیست خرید', headerShown: false }}
       />
       <ProfileStack.Screen
         name="History"
         component={WatchHistoryScreen}
-        options={{ title: 'تاریخچه تماشا' }}
+        options={{ title: 'تاریخچه تماشا', headerShown: false }}
       />
       <ProfileStack.Screen
         name="GameDetail"
@@ -214,14 +246,14 @@ function AnimatedTabWrapper({ children }: { children: React.ReactNode }): React.
   React.useEffect(() => {
     Animated.timing(animatedValue, {
       toValue: isFocused ? 1 : 0,
-      duration: 220,
+      duration: 400,
       useNativeDriver: true,
     }).start();
   }, [isFocused]);
 
   const scale = animatedValue.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.97, 1],
+    outputRange: [0.99, 1],
   });
 
   return (

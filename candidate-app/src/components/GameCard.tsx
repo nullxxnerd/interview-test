@@ -22,10 +22,14 @@ export type GameCardProps = {
 
 export function GameCard({ game, onPress, compact = false }: GameCardProps): React.ReactElement {
   const display = toDisplayGame(game);
+  const categoryColor = game.categoryConfig?.color as string || theme.colors.secondary;
 
   return (
     <TouchableOpacity
-      style={[styles.card, compact && styles.cardCompact]}
+      style={[
+        styles.card,
+        compact && styles.cardCompact,
+      ]}
       activeOpacity={0.85}
       onPress={onPress ? () => onPress(game) : undefined}
       disabled={!onPress}
@@ -55,7 +59,7 @@ export function GameCard({ game, onPress, compact = false }: GameCardProps): Rea
           <View style={styles.floatingBadge}>
             <Badge
               label={display.category}
-              color={game.categoryConfig?.color as string || theme.colors.secondary}
+              color={categoryColor}
             />
           </View>
         ) : null}
@@ -89,8 +93,10 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.lg,
     overflow: 'hidden',
     marginBottom: theme.spacing.md,
-    borderWidth: 1,
+    borderWidth: 1.5,
+    borderBottomWidth: 5,
     borderColor: theme.colors.border,
+    borderBottomColor: '#D2D2D9',
   },
   cardCompact: {
     flex: 1,
