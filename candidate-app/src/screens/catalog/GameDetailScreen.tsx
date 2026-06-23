@@ -39,6 +39,8 @@ export function GameDetailScreen({ route, navigation }: GameDetailScreenProps): 
   const [error, setError] = useState<ApiError | null>(null);
   const [favBusy, setFavBusy] = useState<boolean>(false);
   const [favError, setFavError] = useState<ApiError | null>(null);
+  const [isWishlisted, setIsWishlisted] = useState<boolean>(false);
+  const [wishBusy, setWishBusy] = useState<boolean>(false);
 
   const game = gameList[0];
 
@@ -52,15 +54,19 @@ export function GameDetailScreen({ route, navigation }: GameDetailScreenProps): 
       // Record view asynchronously using UUID
       void games.recordView(loaded.id).catch(() => {});
 
-      // Check if favorited
-      void favorites
-        .check(loaded.id)
-        .then((res) => {
+      // Check if favorited + wishlisted concurrently
+      void Promise.all([
+        favorites.check(loaded.id),
+        favorites.wishlist(),
+      ])
+        .then(([checkRes, wishlistGames]) => {
           setGameList((prev) =>
             prev.map((g) =>
-              g.id === loaded.id ? { ...g, isFavorite: res.isFavorite } : g
+              g.id === loaded.id ? { ...g, isFavorite: checkRes.isFavorite } : g
             )
           );
+          const isWish = wishlistGames.some((g) => g.id === loaded.id);
+          setIsWishlisted(isWish);
         })
         .catch(() => {});
     } catch (err) {
@@ -101,6 +107,24 @@ export function GameDetailScreen({ route, navigation }: GameDetailScreenProps): 
       setFavBusy(false);
     }
   }, [game, favBusy, gameList]);
+
+  const onToggleWishlist = useCallback(async () => {
+    if (!game || wishBusy) return;
+    setWishBusy(true);
+    const wasWishlisted = isWishlisted;
+    setIsWishlisted(!wasWishlisted); // optimistic
+    try {
+      if (wasWishlisted) {
+        await favorites.remove(game.id); // wishlist uses same endpoint with type flag handled server-side
+      } else {
+        await favorites.add(game.id);
+      }
+    } catch {
+      setIsWishlisted(wasWishlisted); // revert
+    } finally {
+      setWishBusy(false);
+    }
+  }, [game, wishBusy, isWishlisted]);
 
   const display = game ? toDisplayGame(game) : null;
   const videos: Video[] = game?.videos ?? [];
@@ -158,18 +182,39 @@ export function GameDetailScreen({ route, navigation }: GameDetailScreenProps): 
                   onPress={onToggleFavorite}
                   disabled={favBusy}
                   style={[
-                    styles.favButton,
-                    game?.isFavorite ? styles.favButtonActive : null,
+                    styles.actionButton,
+                    game?.isFavorite ? styles.actionButtonFav : null,
                   ]}
                   testID="game-detail-favorite"
                 >
                   <Ionicons
                     name={game?.isFavorite ? 'star' : 'star-outline'}
-                    size={20}
+                    size={18}
                     color={game?.isFavorite ? '#FFDF00' : theme.colors.textPrimary}
                   />
-                  <Text style={styles.favButtonLabel}>
+                  <Text style={styles.actionButtonLabel}>
                     {game?.isFavorite ? 'نشان شده' : 'نشان کردن'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={isWishlisted ? 'حذف از لیست خرید' : 'افزودن به لیست خرید'}
+                  onPress={onToggleWishlist}
+                  disabled={wishBusy}
+                  style={[
+                    styles.actionButton,
+                    isWishlisted ? styles.actionButtonWish : null,
+                  ]}
+                  testID="game-detail-wishlist"
+                >
+                  <Ionicons
+                    name={isWishlisted ? 'bookmark' : 'bookmark-outline'}
+                    size={18}
+                    color={isWishlisted ? theme.colors.accent : theme.colors.textPrimary}
+                  />
+                  <Text style={styles.actionButtonLabel}>
+                    {isWishlisted ? 'در لیست خرید' : 'لیست خرید'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -187,7 +232,14 @@ export function GameDetailScreen({ route, navigation }: GameDetailScreenProps): 
               </Text>
 
               {/* Video List */}
-              <Text style={styles.sectionHeading}>ویدیوهای آموزشی</Text>
+              <View style={styles.sectionHeadingRow}>
+                <Text style={styles.sectionHeading}>ویدیوهای آموزشی</Text>
+                {videos.length > 0 && (
+                  <View style={styles.videoCountChip}>
+                    <Text style={styles.videoCountText}>{videos.length} ویدیو</Text>
+                  </View>
+                )}
+              </View>
               {videos.length > 0 ? (
                 videos.map((video) => (
                   <TouchableOpacity
@@ -197,12 +249,19 @@ export function GameDetailScreen({ route, navigation }: GameDetailScreenProps): 
                     onPress={() => handleVideoPress(video.id)}
                     testID={`game-detail-video-${video.id}`}
                   >
-                    <Ionicons
-                      name="play-circle"
-                      size={24}
-                      color={theme.colors.primary}
-                      style={styles.playIcon}
-                    />
+                    {/* Thumbnail */}
+                    <View style={styles.videoThumb}>
+                      {video.thumbnail ? (
+                        <Image source={{ uri: video.thumbnail }} style={styles.videoThumbImage} />
+                      ) : (
+                        <View style={styles.videoThumbPlaceholder}>
+                          <Ionicons name="film-outline" size={20} color={theme.colors.textMuted} />
+                        </View>
+                      )}
+                      <View style={styles.videoThumbPlayOverlay}>
+                        <Ionicons name="play" size={12} color="#FFFFFF" />
+                      </View>
+                    </View>
                     <View style={styles.videoInfo}>
                       <Text style={styles.videoTitle} numberOfLines={2}>
                         {video.title}
@@ -213,6 +272,12 @@ export function GameDetailScreen({ route, navigation }: GameDetailScreenProps): 
                         </Text>
                       ) : null}
                     </View>
+                    <Ionicons
+                      name="play-circle"
+                      size={22}
+                      color={theme.colors.primary}
+                      style={styles.playIcon}
+                    />
                   </TouchableOpacity>
                 ))
               ) : (
@@ -255,7 +320,7 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
     bottom: 0,
-    backgroundColor: 'rgba(11, 11, 14, 0.4)',
+    backgroundColor: 'rgba(0, 0, 0, 0.25)',
   },
   body: {
     padding: theme.spacing.lg,
@@ -276,39 +341,62 @@ const styles = StyleSheet.create({
   actionsRow: {
     flexDirection: 'row-reverse',
     marginBottom: theme.spacing.md,
+    gap: theme.spacing.sm,
   },
-  favButton: {
-    flexDirection: 'row-reverse', // RTL alignment inside button
+  actionButton: {
+    flexDirection: 'row-reverse',
     alignItems: 'center',
     paddingVertical: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.lg,
+    paddingHorizontal: theme.spacing.md,
     borderRadius: theme.radius.sm,
     backgroundColor: theme.colors.surfaceElevated,
     borderWidth: 1,
     borderColor: theme.colors.border,
+    gap: theme.spacing.xs,
   },
-  favButtonActive: {
-    backgroundColor: 'rgba(255, 122, 0, 0.15)',
+  actionButtonFav: {
+    backgroundColor: 'rgba(255, 122, 0, 0.1)',
     borderColor: theme.colors.primary,
   },
-  favButtonLabel: {
-    fontSize: theme.typography.sizes.sm,
+  actionButtonWish: {
+    backgroundColor: 'rgba(28, 176, 246, 0.1)',
+    borderColor: theme.colors.accent,
+  },
+  actionButtonLabel: {
+    fontSize: theme.typography.sizes.xs,
     fontWeight: theme.typography.weights.semibold,
     color: theme.colors.textPrimary,
-    marginRight: theme.spacing.xs,
   },
   favError: {
     color: theme.colors.error,
     fontSize: theme.typography.sizes.xs,
     marginBottom: theme.spacing.md,
   },
+  sectionHeadingRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: theme.spacing.xl,
+    marginBottom: theme.spacing.sm,
+  },
   sectionHeading: {
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.bold,
     color: theme.colors.primary,
-    marginTop: theme.spacing.xl,
-    marginBottom: theme.spacing.sm,
     textAlign: 'right',
+  },
+  videoCountChip: {
+    backgroundColor: theme.colors.surfaceElevated,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: 2,
+    borderRadius: theme.radius.round,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  videoCountText: {
+    fontSize: theme.typography.sizes.xs,
+    color: theme.colors.textMuted,
+    fontWeight: theme.typography.weights.medium,
   },
   description: {
     fontSize: theme.typography.sizes.md,
@@ -317,15 +405,44 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   videoRow: {
-    flexDirection: 'row-reverse', // RTL row flow
+    flexDirection: 'row-reverse',
     alignItems: 'center',
     paddingVertical: theme.spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
     width: '100%',
+    gap: theme.spacing.sm,
+  },
+  videoThumb: {
+    width: 72,
+    height: 48,
+    borderRadius: theme.radius.sm,
+    overflow: 'hidden',
+    backgroundColor: theme.colors.surfaceElevated,
+    position: 'relative',
+  },
+  videoThumbImage: {
+    width: '100%',
+    height: '100%',
+  },
+  videoThumbPlaceholder: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  videoThumbPlayOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.35)',
   },
   playIcon: {
-    marginLeft: theme.spacing.md, // Spacing on the right of play button in RTL
+    marginLeft: theme.spacing.xs,
   },
   videoInfo: {
     flex: 1,

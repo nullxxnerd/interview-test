@@ -1,9 +1,12 @@
 import React from 'react';
+import { Animated } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { getFocusedRouteNameFromRoute, useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 
 import DiscoverScreen from '@/screens/discover/DiscoverScreen';
+import DiscoverFeedScreen from '@/screens/discover/DiscoverFeedScreen';
 import CatalogScreen from '@/screens/catalog/CatalogScreen';
 import GameDetailScreen from '@/screens/catalog/GameDetailScreen';
 import VideoPlayerScreen from '@/screens/video/VideoPlayerScreen';
@@ -16,6 +19,13 @@ import theme from '@/theme/theme';
 /** Stack params for Discover tab */
 export type DiscoverStackParamList = {
   Discover: undefined;
+  GameDetail: { slugOrId: string };
+  VideoPlayer: { videoId: string };
+};
+
+/** Routes inside the DiscoverFeed native-stack */
+export type DiscoverFeedStackParamList = {
+  DiscoverFeed: undefined;
   GameDetail: { slugOrId: string };
   VideoPlayer: { videoId: string };
 };
@@ -33,13 +43,21 @@ export type CatalogStackParamList = {
   VideoPlayer: { videoId: string };
 };
 
+/** Routes inside the Profile native-stack. */
+export type ProfileStackParamList = {
+  Profile: undefined;
+  Favorites: undefined;
+  Wishlist: undefined;
+  History: undefined;
+  GameDetail: { slugOrId: string };
+  VideoPlayer: { videoId: string };
+};
+
 /** The bottom-tab routes that make up the authenticated app shell. */
 export type AppTabsParamList = {
-  DiscoverTab: undefined;
+  HomeTab: undefined;
   CatalogTab: undefined;
-  FavoritesTab: undefined;
-  WishlistTab: undefined;
-  HistoryTab: undefined;
+  DiscoverTab: undefined;
   ProfileTab: undefined;
 };
 
@@ -76,9 +94,36 @@ function DiscoverNavigator(): React.ReactElement {
       <DiscoverStack.Screen
         name="VideoPlayer"
         component={VideoPlayerScreen}
-        options={{ title: 'تماشای ویدیو' }}
+        options={{ headerShown: false }}
       />
     </DiscoverStack.Navigator>
+  );
+}
+
+const DiscoverFeedStack = createNativeStackNavigator<DiscoverFeedStackParamList>();
+
+function DiscoverFeedNavigator(): React.ReactElement {
+  return (
+    <DiscoverFeedStack.Navigator
+      initialRouteName="DiscoverFeed"
+      screenOptions={headerStyleOptions}
+    >
+      <DiscoverFeedStack.Screen
+        name="DiscoverFeed"
+        component={DiscoverFeedScreen}
+        options={{ headerShown: false }}
+      />
+      <DiscoverFeedStack.Screen
+        name="GameDetail"
+        component={GameDetailScreen}
+        options={{ title: 'جزئیات بازی' }}
+      />
+      <DiscoverFeedStack.Screen
+        name="VideoPlayer"
+        component={VideoPlayerScreen}
+        options={{ headerShown: false }}
+      />
+    </DiscoverFeedStack.Navigator>
   );
 }
 
@@ -102,32 +147,104 @@ function CatalogNavigator(): React.ReactElement {
       <CatalogStack.Screen
         name="VideoPlayer"
         component={VideoPlayerScreen}
-        options={{ title: 'تماشای ویدیو' }}
+        options={{ headerShown: false }}
       />
     </CatalogStack.Navigator>
   );
 }
 
+const ProfileStack = createNativeStackNavigator<ProfileStackParamList>();
+
+function ProfileNavigator(): React.ReactElement {
+  return (
+    <ProfileStack.Navigator
+      initialRouteName="Profile"
+      screenOptions={headerStyleOptions}
+    >
+      <ProfileStack.Screen
+        name="Profile"
+        component={ProfileScreen}
+        options={{ headerShown: false }}
+      />
+      <ProfileStack.Screen
+        name="Favorites"
+        component={FavoritesScreen}
+        options={{ title: 'علاقه‌مندی‌ها' }}
+      />
+      <ProfileStack.Screen
+        name="Wishlist"
+        component={WishlistScreen}
+        options={{ title: 'لیست خرید' }}
+      />
+      <ProfileStack.Screen
+        name="History"
+        component={WatchHistoryScreen}
+        options={{ title: 'تاریخچه تماشا' }}
+      />
+      <ProfileStack.Screen
+        name="GameDetail"
+        component={GameDetailScreen}
+        options={{ title: 'جزئیات بازی' }}
+      />
+      <ProfileStack.Screen
+        name="VideoPlayer"
+        component={VideoPlayerScreen}
+        options={{ headerShown: false }}
+      />
+    </ProfileStack.Navigator>
+  );
+}
+
 const Tab = createBottomTabNavigator<AppTabsParamList>();
+
+/**
+ * Returns `true` when the focused child route inside a stack navigator is the
+ * full-screen `VideoPlayer` — used to hide the bottom tab bar for an immersive
+ * theater-mode experience.
+ */
+function isVideoPlayerRoute(route: { name: string; params?: object; key?: string }): boolean {
+  const focusedRoute = getFocusedRouteNameFromRoute(route);
+  return focusedRoute === 'VideoPlayer';
+}
+
+function AnimatedTabWrapper({ children }: { children: React.ReactNode }): React.ReactElement {
+  const isFocused = useIsFocused();
+  const animatedValue = React.useRef(new Animated.Value(0)).current;
+
+  React.useEffect(() => {
+    Animated.timing(animatedValue, {
+      toValue: isFocused ? 1 : 0,
+      duration: 220,
+      useNativeDriver: true,
+    }).start();
+  }, [isFocused]);
+
+  const scale = animatedValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.97, 1],
+  });
+
+  return (
+    <Animated.View style={{ flex: 1, opacity: animatedValue, transform: [{ scale }] }}>
+      {children}
+    </Animated.View>
+  );
+}
 
 export function AppTabs(): React.ReactElement {
   return (
     <Tab.Navigator
-      initialRouteName="DiscoverTab"
+      initialRouteName="HomeTab"
       screenOptions={({ route }) => ({
         tabBarIcon: ({ focused, color, size }) => {
           let iconName: keyof typeof Ionicons.glyphMap = 'play';
 
-          if (route.name === 'DiscoverTab') {
-            iconName = focused ? 'compass' : 'compass-outline';
+          if (route.name === 'HomeTab') {
+            iconName = focused ? 'home' : 'home-outline';
           } else if (route.name === 'CatalogTab') {
-            iconName = focused ? 'game-controller' : 'game-controller-outline';
-          } else if (route.name === 'FavoritesTab') {
-            iconName = focused ? 'star' : 'star-outline';
-          } else if (route.name === 'WishlistTab') {
-            iconName = focused ? 'bookmark' : 'bookmark-outline';
-          } else if (route.name === 'HistoryTab') {
-            iconName = focused ? 'time' : 'time-outline';
+            iconName = focused ? 'grid' : 'grid-outline';
+          } else if (route.name === 'DiscoverTab') {
+            iconName = focused ? 'play-circle' : 'play-circle-outline';
           } else if (route.name === 'ProfileTab') {
             iconName = focused ? 'person' : 'person-outline';
           }
@@ -135,51 +252,63 @@ export function AppTabs(): React.ReactElement {
           return <Ionicons name={iconName} size={size} color={color} />;
         },
         tabBarActiveTintColor: theme.colors.primary,
-        tabBarInactiveTintColor: theme.colors.textSecondary,
+        tabBarInactiveTintColor: '#8E8E93',
         tabBarStyle: {
           backgroundColor: theme.colors.surface,
-          borderTopColor: theme.colors.border,
-          borderTopWidth: 1,
-          paddingBottom: 4,
-          paddingTop: 4,
+          borderTopColor: '#E5E5EA',
+          borderTopWidth: 0.5,
+          paddingBottom: 6,
+          paddingTop: 6,
+          height: 60,
+          display: isVideoPlayerRoute(route) ? 'none' : 'flex',
         },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 10,
           fontWeight: theme.typography.weights.medium,
         },
         ...headerStyleOptions,
       })}
     >
       <Tab.Screen
+        name="ProfileTab"
+        options={{ title: 'پروفایل', headerShown: false }}
+      >
+        {() => (
+          <AnimatedTabWrapper>
+            <ProfileNavigator />
+          </AnimatedTabWrapper>
+        )}
+      </Tab.Screen>
+      <Tab.Screen
         name="DiscoverTab"
-        component={DiscoverNavigator}
-        options={{ title: 'اکتشاف', headerShown: false }}
-      />
+        options={{ title: 'ویدیوها', headerShown: false }}
+      >
+        {() => (
+          <AnimatedTabWrapper>
+            <DiscoverFeedNavigator />
+          </AnimatedTabWrapper>
+        )}
+      </Tab.Screen>
       <Tab.Screen
         name="CatalogTab"
-        component={CatalogNavigator}
         options={{ title: 'کاتالوگ', headerShown: false }}
-      />
+      >
+        {() => (
+          <AnimatedTabWrapper>
+            <CatalogNavigator />
+          </AnimatedTabWrapper>
+        )}
+      </Tab.Screen>
       <Tab.Screen
-        name="FavoritesTab"
-        component={FavoritesScreen}
-        options={{ title: 'علاقه‌مندی‌ها' }}
-      />
-      <Tab.Screen
-        name="WishlistTab"
-        component={WishlistScreen}
-        options={{ title: 'لیست خرید' }}
-      />
-      <Tab.Screen
-        name="HistoryTab"
-        component={WatchHistoryScreen}
-        options={{ title: 'تاریخچه' }}
-      />
-      <Tab.Screen
-        name="ProfileTab"
-        component={ProfileScreen}
-        options={{ title: 'پروفایل' }}
-      />
+        name="HomeTab"
+        options={{ title: 'خانه', headerShown: false }}
+      >
+        {() => (
+          <AnimatedTabWrapper>
+            <DiscoverNavigator />
+          </AnimatedTabWrapper>
+        )}
+      </Tab.Screen>
     </Tab.Navigator>
   );
 }
