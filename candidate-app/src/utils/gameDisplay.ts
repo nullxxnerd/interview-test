@@ -15,6 +15,7 @@ export type DisplayGame = {
   category: string;
   difficulty: string;
   playersLabel: string;
+  tools: string[];
 };
 
 /** Mapping of game slugs to human-readable player count labels in Persian */
@@ -27,6 +28,18 @@ const GAME_PLAYERS_LABELS: Record<string, string> = {
   'yeghol-doghol': '۲-۶ نفر',
   'zoo': '۴+ نفر',
   'tab-bazi': '۲ نفر',
+};
+
+/** Mapping of game slugs to required tools in Persian */
+const GAME_TOOLS: Record<string, string[]> = {
+  'haft-sang': ['۷ عدد سنگ صاف و مسطح', 'یک عدد توپ تنیس یا توپ کوچک نرم'],
+  'alak-dolak': ['یک چوب بلند (حدود ۵۰-۶۰ سانتی‌متر)', 'یک چوب کوتاه (حدود ۱۵-۲۰ سانتی‌متر)', 'دو عدد آجر یا سنگ پایه'],
+  'gol-ya-pooch': ['یک شیء کوچک و ریز (مانند نخود، دکمه، یا مهره)'],
+  'lakko-dori': ['چوب بازی مناسب', 'حلقه مخصوص بازی'],
+  'gorgom-be-hava': ['بدون ابزار خاص (فضای باز مناسب برای دویدن)'],
+  'yeghol-doghol': ['۵ عدد سنگ‌ریزه کوچک، گرد و صاف'],
+  'zoo': ['بدون ابزار خاص (فضای باز مناسب)'],
+  'tab-bazi': ['طناب یا بند محکم و ضخیم', 'یک درخت تنومند یا پایه فلزی استاندارد'],
 };
 
 /**
@@ -64,5 +77,6 @@ export function toDisplayGame(game: Game): DisplayGame {
     category: readConfigLabel(game.categoryConfig),
     difficulty: readConfigLabel(game.difficultyConfig),
     playersLabel: GAME_PLAYERS_LABELS[game.slug] || '۲+ نفر',
+    tools: GAME_TOOLS[game.slug] || ['بدون ابزار خاص'],
   };
 }

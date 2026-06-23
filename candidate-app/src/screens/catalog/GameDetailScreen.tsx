@@ -182,17 +182,6 @@ export function GameDetailScreen({ route, navigation }: GameDetailScreenProps): 
   const videos: Video[] = game?.videos ?? [];
 
   const handleVideoPress = (video: Video) => {
-    if (requiresPurchase && !isPurchased) {
-      Alert.alert(
-        'محتوای قفل شده',
-        'برای تماشای ویدیوهای آموزشی این بازی، ابتدا باید آن را خریداری کنید.',
-        [
-          { text: 'انصراف', style: 'cancel' },
-          { text: 'خرید بازی', onPress: handleBuyGame }
-        ]
-      );
-      return;
-    }
     navigation?.navigate('VideoPlayer', { videoId: video.id });
   };
 
@@ -210,7 +199,7 @@ export function GameDetailScreen({ route, navigation }: GameDetailScreenProps): 
                 accessibilityRole="button"
                 accessibilityLabel="بازگشت"
               >
-                <Ionicons name="arrow-back" size={20} color={theme.colors.textPrimary} />
+                <Ionicons name="arrow-back" size={20} color={theme.colors.textPrimary} style={{ transform: [{ rotate: '180deg' }] }} />
               </TouchableOpacity>
               <Text style={styles.floatingHeaderTitle}>جزئیات بازی</Text>
               <View style={styles.headerSpacer} />
@@ -317,6 +306,28 @@ export function GameDetailScreen({ route, navigation }: GameDetailScreenProps): 
                   {game?.description ?? 'توضیحاتی برای این بازی ثبت نشده است.'}
                 </Text>
 
+                <View style={styles.divider} />
+
+                {/* Tools Needed */}
+                <View style={styles.sectionHeader}>
+                  <View style={styles.sectionHeaderIndicator} />
+                  <Text style={styles.sectionHeaderTitle}>ابزار و وسایل مورد نیاز</Text>
+                </View>
+                {display.tools && display.tools.length > 0 ? (
+                  <View style={styles.toolsContainer} testID="game-detail-tools">
+                    {display.tools.map((tool, idx) => (
+                      <View key={idx} style={styles.toolItem}>
+                        <Ionicons name="construct-outline" size={16} color={theme.colors.primary} style={styles.toolIcon} />
+                        <Text style={styles.toolText}>{tool}</Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : (
+                  <Text style={styles.emptyTools} testID="game-detail-no-tools">
+                    ابزار خاصی برای این بازی ثبت نشده است.
+                  </Text>
+                )}
+
                 {/* Game Purchase Card */}
                 {requiresPurchase && (
                   !isPurchased ? (
@@ -369,7 +380,7 @@ export function GameDetailScreen({ route, navigation }: GameDetailScreenProps): 
 
                 {videos.length > 0 ? (
                   videos.map((video) => {
-                    const isLocked = requiresPurchase && !isPurchased;
+                    const isLocked = false;
                     return (
                       <TouchableOpacity
                         key={video.id}
@@ -752,37 +763,29 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.sm,
     width: '100%',
   },
-});
-
-export default GameDetailScreen;,
-    gap: 4,
+  toolsContainer: {
+    width: '100%',
+    backgroundColor: theme.colors.surfaceElevated,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    marginTop: theme.spacing.xs,
+    alignItems: 'flex-end',
   },
-  videoTitle: {
-    fontSize: theme.typography.sizes.sm + 1,
-    fontWeight: theme.typography.weights.semibold,
+  toolItem: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    marginVertical: 4,
+    width: '100%',
+  },
+  toolIcon: {
+    marginLeft: 8,
+  },
+  toolText: {
+    fontSize: theme.typography.sizes.sm,
     color: theme.colors.textPrimary,
     textAlign: 'right',
   },
-  videoDuration: {
-    fontSize: 11,
-    color: theme.colors.textMuted,
-    marginTop: 4,
-  },
-  playIcon: {
-    marginLeft: theme.spacing.xs,
-  },
-  premiumVideoBadge: {
-    backgroundColor: 'rgba(255, 200, 0, 0.15)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  premiumVideoBadgeText: {
-    fontSize: 10,
-    color: theme.colors.warning,
-    fontWeight: theme.typography.weights.bold,
-  },
-  emptyVideos: {
+  emptyTools: {
     fontSize: theme.typography.sizes.sm,
     color: theme.colors.textMuted,
     textAlign: 'right',

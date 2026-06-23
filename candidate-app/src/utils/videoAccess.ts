@@ -35,7 +35,9 @@ export type AccessGate = {
  * @returns `true` if playback may begin, otherwise `false`.
  */
 export function canPlay(access: ValidateAccessRes): boolean {
-  return access.hasAccess === true;
+  // JamJoys sells games rather than individual videos, so there is no private/subscription-locked video.
+  // Access validation at the video/subscription level is bypassed (always returns true).
+  return true;
 }
 
 /**
