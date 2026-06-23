@@ -25,19 +25,20 @@
 
 ## BUG-01
 
-**Symptom:** _See `BUGS.md` (BUG-01)._
+**Symptom:** _After entering a valid OTP I'm briefly signed in, but on app restart I'm always logged out._
 
 ### Root cause
-TODO
+In authStore.ts at useAuthStore.setSession, the action successfully sets the session tokens and user state in memory, but it does not persist them to the device's secure storage. As a result, when the app restarts and runs the hydrate method, SecureStore returns null for the keys, causing the auth status to fallback to unauthenticated.
 
 ### Applied fix
-TODO
+Modified setSession inside authStore.ts to write accessToken, refreshToken, and the serialized user object to SecureStore using persistItem inside a Promise.all call before updating the in-memory state.
 
 ### AI-assisted vs hand-written split
-TODO
+- Investigation: AI-assisted — the agent read the authStore.ts file and spotted that setSession was missing any calls to persistItem compared to setAccessToken.
+- Fix: AI-assisted — generated the Promise.all code block to serialize the user payload and store the credentials under the appropriate secure store keys.
 
 ### Commit reference
-TODO _(e.g. `fix(...): ... (BUG-01)`)_
+`fix(auth): persist tokens to secure storage on login (BUG-01)`
 
 ---
 
