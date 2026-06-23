@@ -282,7 +282,7 @@ function getOrStartRefresh(): Promise<string> {
 apiClient.interceptors.request.use((config) => {
   const { accessToken } = useAuthStore.getState();
   if (accessToken) {
-    config.headers.set('Authorization', `Bearer${accessToken}`);
+    config.headers.set('Authorization', `Bearer ${accessToken}`);
   }
   return config;
 });

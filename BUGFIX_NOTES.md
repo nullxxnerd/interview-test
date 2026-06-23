@@ -44,19 +44,20 @@ Modified setSession inside authStore.ts to write accessToken, refreshToken, and 
 
 ## BUG-02
 
-**Symptom:** _See `BUGS.md` (BUG-02)._
+**Symptom:** _Protected screens always show 401 even right after signing in._
 
 ### Root cause
-TODO
+In client.ts inside the request interceptor (apiClient.interceptors.request.use), the Authorization header is set as `Bearer${accessToken}`. This creates a malformed header without a space between "Bearer" and the token itself (e.g. `Bearerxyz` instead of `Bearer xyz`), which the backend rejects with a 401 status code.
 
 ### Applied fix
-TODO
+Modified the request interceptor in client.ts to set `Bearer ${accessToken}` (adding the missing space).
 
 ### AI-assisted vs hand-written split
-TODO
+- Investigation: AI-assisted — the agent identified that the authorization scheme string literal was missing a space.
+- Fix: Hand-written.
 
 ### Commit reference
-TODO _(e.g. `fix(...): ... (BUG-02)`)_
+`fix(api): add space to Bearer token authorization header (BUG-02)`
 
 ---
 
