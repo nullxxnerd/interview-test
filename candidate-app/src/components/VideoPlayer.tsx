@@ -140,12 +140,11 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: theme.colors.border,
-    ...theme.shadows.subtle,
   },
   surface: {
     width: '100%',
     aspectRatio: 16 / 9,
-    backgroundColor: '#000000',
+    backgroundColor: '#1A1A2E',
     position: 'relative',
     justifyContent: 'center',
     alignItems: 'center',
@@ -176,7 +175,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
     alignItems: 'flex-end', // RTL title overlay
@@ -193,7 +192,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   centerPlayIcon: {
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(0,0,0,0.5)',
     width: 80,
     height: 80,
     borderRadius: 40,
@@ -209,13 +208,13 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(0,0,0,0.5)',
     paddingBottom: theme.spacing.sm,
   },
   progressTrack: {
     width: '100%',
     height: 4,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'rgba(255,255,255,0.25)',
     position: 'relative',
   },
   progressFill: {

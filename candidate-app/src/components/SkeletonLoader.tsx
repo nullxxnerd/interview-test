@@ -7,19 +7,19 @@ export type SkeletonLoaderProps = {
 };
 
 export function SkeletonLoader({ style }: SkeletonLoaderProps): React.ReactElement {
-  const pulseAnim = useRef(new Animated.Value(0.3)).current;
+  const pulseAnim = useRef(new Animated.Value(0.4)).current;
 
   useEffect(() => {
     const pulse = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
-          toValue: 0.7,
-          duration: 800,
+          toValue: 1,
+          duration: 700,
           useNativeDriver: true,
         }),
         Animated.timing(pulseAnim, {
-          toValue: 0.3,
-          duration: 800,
+          toValue: 0.4,
+          duration: 700,
           useNativeDriver: true,
         }),
       ])
@@ -43,6 +43,19 @@ export function GameCardSkeleton(): React.ReactElement {
   );
 }
 
+/** Compact skeleton for 2-column grid layouts */
+export function GridCardSkeleton(): React.ReactElement {
+  return (
+    <View style={styles.gridCardContainer}>
+      <SkeletonLoader style={styles.gridThumbnail} />
+      <View style={styles.cardBody}>
+        <SkeletonLoader style={styles.gridTitle} />
+        <SkeletonLoader style={styles.cardCategory} />
+      </View>
+    </View>
+  );
+}
+
 export function RailCardSkeleton(): React.ReactElement {
   return (
     <View style={styles.railContainer}>
@@ -59,6 +72,7 @@ export function HistoryRowSkeleton(): React.ReactElement {
       <View style={styles.rowBody}>
         <SkeletonLoader style={styles.rowTitle} />
         <SkeletonLoader style={styles.rowSub} />
+        <SkeletonLoader style={styles.rowProgress} />
       </View>
     </View>
   );
@@ -66,14 +80,15 @@ export function HistoryRowSkeleton(): React.ReactElement {
 
 const styles = StyleSheet.create({
   skeleton: {
-    backgroundColor: '#2A2A35',
+    backgroundColor: theme.colors.surfaceElevated,
     borderRadius: theme.radius.sm,
   },
+  /* ── Full-width card (Catalog list) ── */
   cardContainer: {
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radius.lg,
     overflow: 'hidden',
-    marginBottom: theme.spacing.lg,
+    marginBottom: theme.spacing.md,
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
@@ -84,16 +99,37 @@ const styles = StyleSheet.create({
   },
   cardBody: {
     padding: theme.spacing.md,
+    alignItems: 'flex-end',
+    gap: theme.spacing.xs,
   },
   cardTitle: {
     width: '60%',
-    height: 18,
-    marginBottom: theme.spacing.sm,
+    height: 16,
   },
   cardCategory: {
     width: '30%',
-    height: 12,
+    height: 10,
   },
+  /* ── Compact grid card (2-col) ── */
+  gridCardContainer: {
+    flex: 1,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.lg,
+    overflow: 'hidden',
+    margin: theme.spacing.xs,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  gridThumbnail: {
+    width: '100%',
+    aspectRatio: 3 / 2,
+    borderRadius: 0,
+  },
+  gridTitle: {
+    width: '70%',
+    height: 14,
+  },
+  /* ── Rail card (horizontal scroll) ── */
   railContainer: {
     width: 200,
     marginRight: theme.spacing.md,
@@ -108,31 +144,38 @@ const styles = StyleSheet.create({
     height: 14,
     marginTop: theme.spacing.sm,
   },
+  /* ── History row ── */
   rowContainer: {
-    flexDirection: 'row-reverse', // Persian RTL row
+    flexDirection: 'row-reverse',
     alignItems: 'center',
     paddingVertical: theme.spacing.md,
+    paddingHorizontal: theme.spacing.lg,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
   rowThumbnail: {
-    width: 80,
-    aspectRatio: 16 / 9,
-    borderRadius: theme.radius.sm,
+    width: 90,
+    height: 56,
+    borderRadius: theme.radius.md,
     marginLeft: theme.spacing.md,
   },
   rowBody: {
     flex: 1,
-    alignItems: 'flex-end', // RTL content alignment
+    alignItems: 'flex-end',
+    gap: 6,
   },
   rowTitle: {
     width: '80%',
-    height: 16,
-    marginBottom: theme.spacing.sm,
+    height: 14,
   },
   rowSub: {
     width: '45%',
-    height: 12,
+    height: 10,
+  },
+  rowProgress: {
+    width: '100%',
+    height: 3,
+    borderRadius: theme.radius.round,
   },
 });
 
