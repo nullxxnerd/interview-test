@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState, useRef } from 'react';
 import {
   FlatList,
   Image,
+  ImageBackground,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -9,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import * as gamesApi from '../../api/games.api';
 import * as watchHistoryApi from '../../api/watchHistory.api';
@@ -19,6 +21,13 @@ import { Badge } from '../../components/Badge';
 import { RailCardSkeleton, HistoryRowSkeleton } from '../../components/SkeletonLoader';
 import { toDisplayGame } from '../../utils/gameDisplay';
 import theme from '../../theme/theme';
+import { useAuthStore } from '../../store/authStore';
+import { TodayCard } from '../../components/TodayCard';
+
+const dndImage = require('../../../public/dnd.jpeg');
+const partyGame2 = require('../../../public/partyGame2.jpg');
+const partyGame3 = require('../../../public/partyGame3.jpg');
+const partyGame4 = require('../../../public/partyGame4.jpg');
 
 export type DiscoverScreenProps = {
   navigation: any;
@@ -32,6 +41,9 @@ type CategoryGroup = {
 };
 
 export function DiscoverScreen({ navigation }: DiscoverScreenProps): React.ReactElement {
+  const user = useAuthStore((state) => state.user);
+
+  const [selectedTag, setSelectedTag] = useState<string>('همه');
   const [featuredGames, setFeaturedGames] = useState<Game[]>([]);
   const [continueWatching, setContinueWatching] = useState<WatchHistoryItem[]>([]);
   const [categoryGroups, setCategoryGroups] = useState<CategoryGroup[]>([]);
@@ -46,6 +58,51 @@ export function DiscoverScreen({ navigation }: DiscoverScreenProps): React.React
   const [searchError, setSearchError] = useState<ApiError | null>(null);
 
   const searchTimer = useRef<NodeJS.Timeout | null>(null);
+
+  const getInitials = () => {
+    if (!user || !user.phoneNumber) return 'AS';
+    const phone = user.phoneNumber;
+    if (phone.length >= 2) {
+      return phone.slice(-2);
+    }
+    return 'AS';
+  };
+
+  const getPersianDate = () => {
+    try {
+      return new Date().toLocaleDateString('fa-IR', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+      });
+    } catch (e) {
+      return 'امروز';
+    }
+  };
+
+  const getGameBadges = (index: number) => {
+    const badgeSets = [
+      ['بازی گروهی', 'دورهمی', 'سنتی'],
+      ['بازی دونفره', 'معمایی', 'فکری'],
+      ['بازی گروهی', 'دورهمی', 'هیجانی'],
+      ['بازی دونفره', 'تمرکزی', 'خانوادگی']
+    ];
+    return badgeSets[index % badgeSets.length];
+  };
+
+  const getGameImage = (index: number, badges: string[], thumbnail: string | null) => {
+    if (badges.includes('دورهمی')) {
+      const partyImages = [partyGame2, partyGame3, partyGame4];
+      return partyImages[index % partyImages.length];
+    }
+    return thumbnail ? { uri: thumbnail } : dndImage;
+  };
+
+  const filteredFeaturedGames = featuredGames.filter((item, index) => {
+    if (selectedTag === 'همه') return true;
+    const badges = getGameBadges(index);
+    return badges.includes(selectedTag);
+  });
 
   // Group games by their category configurations.
   const groupGamesByCategory = (allGames: Game[]): CategoryGroup[] => {
@@ -184,10 +241,14 @@ export function DiscoverScreen({ navigation }: DiscoverScreenProps): React.React
     );
   };
 
-  const renderContinueWatchingItem = ({ item }: { item: WatchHistoryItem }) => {
+  const renderContinueWatchingItem = ({ item, index }: { item: WatchHistoryItem; index: number }) => {
     if (!item.video) return null;
     const duration = item.video.duration || 1;
     const progressPercent = Math.min(100, Math.round((item.progress / duration) * 100));
+
+    // Resolve fallback image for continue watching video
+    const badges = getGameBadges(index);
+    const videoImage = item.video.thumbnail ? { uri: item.video.thumbnail } : getGameImage(index, badges, null);
 
     return (
       <TouchableOpacity
@@ -197,11 +258,7 @@ export function DiscoverScreen({ navigation }: DiscoverScreenProps): React.React
         testID={`discover-continue-${item.videoId}`}
       >
         <View style={styles.continueImageWrapper}>
-          {item.video.thumbnail ? (
-            <Image source={{ uri: item.video.thumbnail }} style={styles.continueImage} />
-          ) : (
-            <View style={[styles.continueImage, styles.imagePlaceholder]} />
-          )}
+          <Image source={videoImage} style={styles.continueImage} resizeMode="cover" />
           {/* Progress Bar */}
           <View style={styles.progressBarBg}>
             <View style={[styles.progressBarFill, { width: `${progressPercent}%` }]} />
@@ -225,9 +282,13 @@ export function DiscoverScreen({ navigation }: DiscoverScreenProps): React.React
           data={group.games}
           keyExtractor={(item) => item.id}
           horizontal
+          inverted
           showsHorizontalScrollIndicator={false}
-          renderItem={({ item }) => {
+          renderItem={({ item, index }) => {
             const display = toDisplayGame(item);
+            const badges = getGameBadges(index);
+            const gameImage = display.thumbnail ? { uri: display.thumbnail } : getGameImage(index, badges, null);
+
             return (
               <TouchableOpacity
                 activeOpacity={0.8}
@@ -235,11 +296,7 @@ export function DiscoverScreen({ navigation }: DiscoverScreenProps): React.React
                 style={styles.categoryCard}
                 testID={`discover-category-${group.name}-${item.id}`}
               >
-                {display.thumbnail ? (
-                  <Image source={{ uri: display.thumbnail }} style={styles.categoryImage} />
-                ) : (
-                  <View style={[styles.categoryImage, styles.imagePlaceholder]} />
-                )}
+                <Image source={gameImage} style={styles.categoryImage} resizeMode="cover" />
                 <Text style={styles.categoryCardTitle} numberOfLines={1}>
                   {display.title}
                 </Text>
@@ -257,16 +314,43 @@ export function DiscoverScreen({ navigation }: DiscoverScreenProps): React.React
 
   return (
     <View style={styles.container} testID="discover-screen">
-      {/* Header Search Bar */}
-      <View style={styles.header}>
+      {/* Premium Header Row */}
+      <View style={styles.todayHeader}>
+        <View style={styles.todayHeaderRight}>
+          <Text style={styles.todayTitle}>جم‌جویز</Text>
+          <Text style={styles.todaySubtitle}>بازی‌های دورهمی و سنتی</Text>
+        </View>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => navigation.navigate('ProfileTab')}
+          style={styles.avatarButton}
+          testID="discover-profile-avatar"
+        >
+          {user?.avatar ? (
+            <Image source={{ uri: user.avatar }} style={styles.avatarImage} />
+          ) : (
+            <Text style={styles.avatarInitials}>{getInitials()}</Text>
+          )}
+        </TouchableOpacity>
+      </View>
+
+      {/* iOS Styled Search Bar */}
+      <View style={styles.searchBarContainer}>
         <Input
           value={searchQuery}
           onChangeText={setSearchQuery}
-          placeholder="جستجوی بازی‌ها..."
+          placeholder="جستجو..."
           textAlign="right"
-          style={styles.searchInput}
+          style={styles.searchInputiOS}
+          inputStyle={styles.searchInputFieldiOS}
           returnKeyType="search"
           testID="discover-search-input"
+        />
+        <Ionicons
+          name="search"
+          size={16}
+          color="#8E8E93"
+          style={styles.searchIcon}
         />
       </View>
 
@@ -311,51 +395,103 @@ export function DiscoverScreen({ navigation }: DiscoverScreenProps): React.React
         </StateView>
       ) : (
         <StateView loading={loading} error={error} onRetry={loadDashboardData}>
-          <ScrollView
-            contentContainerStyle={styles.contentContainer}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={handleRefresh}
-                tintColor={theme.colors.primary}
-              />
-            }
-          >
-            {/* Featured Section */}
-            {featuredGames.length > 0 ? (
-              <View style={styles.featuredContainer}>
-                <Text style={styles.sectionHeader}>پیشنهادهای ویژه</Text>
-                <FlatList
-                  data={featuredGames}
-                  keyExtractor={(item) => item.id}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  renderItem={renderGameRailItem}
-                  contentContainerStyle={styles.listContentRTL}
-                  style={styles.flatListRTL}
-                />
-              </View>
-            ) : null}
+          <View style={{ flex: 1 }}>
+            {/* Filter Pills Tag Row */}
+            <View style={styles.filterContainer}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filterScrollContent}
+                style={styles.filterScrollView}
+              >
+                {['همه', 'بازی گروهی', 'بازی دونفره', 'دورهمی', 'معمایی'].map((tag) => (
+                  <TouchableOpacity
+                    key={tag}
+                    activeOpacity={0.8}
+                    onPress={() => setSelectedTag(tag)}
+                    style={[
+                      styles.filterPill,
+                      selectedTag === tag && styles.filterPillSelected,
+                    ]}
+                    testID={`filter-pill-${tag}`}
+                  >
+                    <Text
+                      style={[
+                        styles.filterPillText,
+                        selectedTag === tag && styles.filterPillTextSelected,
+                      ]}
+                    >
+                      {tag}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
 
-            {/* Continue Watching Section */}
-            {continueWatching.length > 0 ? (
-              <View style={styles.sectionContainer}>
-                <Text style={styles.sectionHeader}>ادامه تماشا</Text>
-                <FlatList
-                  data={continueWatching}
-                  keyExtractor={(item) => item.videoId}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  renderItem={renderContinueWatchingItem}
-                  contentContainerStyle={styles.listContentRTL}
-                  style={styles.flatListRTL}
+            <ScrollView
+              contentContainerStyle={styles.contentContainer}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={handleRefresh}
+                  tintColor={theme.colors.primary}
                 />
-              </View>
-            ) : null}
+              }
+            >
+              {/* Featured Section (Today Card list) */}
+              {filteredFeaturedGames.length > 0 ? (
+                <View style={styles.featuredContainer}>
+                  {filteredFeaturedGames.map((item) => {
+                    const originalIndex = featuredGames.findIndex((g) => g.id === item.id);
+                    const priceOptions = ['۳۹,۰۰۰ تومان', '۵۹,۰۰۰ تومان', '۷۹,۰۰۰ تومان', 'رایگان'];
+                    const price = priceOptions[originalIndex % priceOptions.length];
+                    const isPreOrder = originalIndex % 3 === 1;
+                    const badges = getGameBadges(originalIndex);
+                    const gameImage = getGameImage(originalIndex, badges, item.thumbnail);
 
-            {/* Category Groups */}
-            {categoryGroups.map(renderCategoryRail)}
-          </ScrollView>
+                    return (
+                      <TodayCard
+                        key={item.id}
+                        game={item}
+                        onPress={(g) => navigateToDetail(g)}
+                        price={price}
+                        isPreOrder={isPreOrder}
+                        badges={badges}
+                        image={gameImage}
+                        testID={`discover-featured-${item.id}`}
+                      />
+                    );
+                  })}
+                </View>
+              ) : (
+                selectedTag !== 'همه' && (
+                  <View style={styles.emptyFeaturedContainer}>
+                    <Text style={styles.emptyFeaturedText}>بازی در این دسته‌بندی یافت نشد.</Text>
+                  </View>
+                )
+              )}
+
+              {/* Continue Watching Section */}
+              {continueWatching.length > 0 ? (
+                <View style={styles.sectionContainer}>
+                  <Text style={styles.sectionHeader}>ادامه تماشا</Text>
+                  <FlatList
+                    data={continueWatching}
+                    keyExtractor={(item) => item.videoId}
+                    horizontal
+                    inverted
+                    showsHorizontalScrollIndicator={false}
+                    renderItem={renderContinueWatchingItem}
+                    contentContainerStyle={styles.listContentRTL}
+                    style={styles.flatListRTL}
+                  />
+                </View>
+              ) : null}
+
+              {/* Category Groups */}
+              {categoryGroups.map(renderCategoryRail)}
+            </ScrollView>
+          </View>
         </StateView>
       )}
     </View>
@@ -367,16 +503,193 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: theme.colors.background,
   },
-  header: {
-    paddingTop: theme.spacing.lg,
+  todayHeader: {
+    flexDirection: 'row-reverse',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.md,
     paddingBottom: theme.spacing.sm,
     backgroundColor: theme.colors.background,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
   },
-  searchInput: {
+  todayHeaderRight: {
+    alignItems: 'flex-end',
+  },
+  todayTitle: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: theme.colors.primary,
+    textAlign: 'right',
+  },
+  todaySubtitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
+    marginTop: 2,
+    textAlign: 'right',
+  },
+  avatarButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#D1D1D6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
+  },
+  avatarInitials: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#555',
+  },
+  searchBarContainer: {
+    position: 'relative',
+    justifyContent: 'center',
+    paddingHorizontal: theme.spacing.lg,
+    marginBottom: theme.spacing.md,
+    backgroundColor: theme.colors.background,
+  },
+  searchIcon: {
+    position: 'absolute',
+    left: theme.spacing.lg + 12,
+    top: 11,
+    zIndex: 1,
+  },
+  searchInputiOS: {
     marginBottom: 0,
+    width: '100%',
+  },
+  searchInputFieldiOS: {
+    backgroundColor: theme.colors.surfaceElevated,
+    borderColor: theme.colors.border,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    paddingLeft: 36,
+    height: 38,
+    fontSize: 15,
+    color: theme.colors.textPrimary,
+    textAlign: 'right',
+  },
+  todayCard: {
+    marginHorizontal: theme.spacing.lg,
+    marginBottom: theme.spacing.lg,
+    borderRadius: 24,
+    backgroundColor: theme.colors.surface,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    elevation: 6,
+  },
+  cardImage: {
+    width: '100%',
+    height: 380,
+    justifyContent: 'space-between',
+  },
+  cardImageRadius: {
+    borderRadius: 24,
+  },
+  cardHeader: {
+    padding: theme.spacing.lg,
+    paddingTop: theme.spacing.xl,
+    backgroundColor: 'rgba(0, 0, 0, 0.25)',
+  },
+  cardTag: {
+    color: theme.colors.primary,
+    fontSize: 12,
+    fontWeight: theme.typography.weights.bold,
+    textTransform: 'uppercase',
+    marginBottom: 4,
+    textAlign: 'right',
+  },
+  cardMainTitle: {
+    color: '#FFFFFF',
+    fontSize: 26,
+    fontWeight: theme.typography.weights.bold,
+    lineHeight: 32,
+    marginBottom: 6,
+    textAlign: 'right',
+  },
+  cardSubtitle: {
+    color: 'rgba(255, 255, 255, 0.8)',
+    fontSize: 14,
+    fontWeight: theme.typography.weights.medium,
+    lineHeight: 18,
+    textAlign: 'right',
+  },
+  cardBottomBanner: {
+    flexDirection: 'row-reverse',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: theme.spacing.lg,
+    backgroundColor: 'rgba(26, 26, 34, 0.85)',
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+  },
+  bannerRight: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    flex: 1,
+  },
+  appIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    marginLeft: 12,
+    backgroundColor: theme.colors.surfaceElevated,
+  },
+  bannerTextContainer: {
+    flex: 1,
+    alignItems: 'flex-end',
+    marginRight: 4,
+  },
+  bannerTitle: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: theme.typography.weights.bold,
+    textAlign: 'right',
+  },
+  bannerSubtitle: {
+    color: 'rgba(255, 255, 255, 0.6)',
+    fontSize: 12,
+    marginTop: 2,
+    textAlign: 'right',
+  },
+  bannerActionLink: {
+    color: '#007AFF',
+    fontSize: 11,
+    fontWeight: theme.typography.weights.semibold,
+    marginTop: 2,
+    textAlign: 'right',
+  },
+  bannerLeft: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  getButton: {
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    borderRadius: 20,
+    paddingVertical: 6,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  getButtonText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  inAppPurchases: {
+    color: 'rgba(255, 255, 255, 0.4)',
+    fontSize: 8,
+    marginTop: 2,
+    textAlign: 'center',
   },
   contentContainer: {
     paddingBottom: theme.spacing.xxl,
@@ -400,7 +713,6 @@ const styles = StyleSheet.create({
   },
   listContentRTL: {
     paddingHorizontal: theme.spacing.lg,
-    flexDirection: 'row-reverse', // Flow cards right-to-left
   },
   imagePlaceholder: {
     backgroundColor: theme.colors.surfaceElevated,
@@ -439,15 +751,15 @@ const styles = StyleSheet.create({
     marginLeft: theme.spacing.md,
   },
   continueImageWrapper: {
-    width: '100%',
-    aspectRatio: 16 / 9,
+    width: 160,
+    height: 90,
     borderRadius: theme.radius.md,
     overflow: 'hidden',
     backgroundColor: theme.colors.surface,
   },
   continueImage: {
-    width: '100%',
-    height: '100%',
+    width: 160,
+    height: 90,
   },
   progressBarBg: {
     position: 'absolute',
@@ -479,10 +791,11 @@ const styles = StyleSheet.create({
     marginLeft: theme.spacing.md,
   },
   categoryImage: {
-    width: '100%',
-    aspectRatio: 16 / 9,
+    width: 140,
+    height: 80,
     borderRadius: theme.radius.md,
     backgroundColor: theme.colors.surface,
+    overflow: 'hidden',
   },
   categoryCardTitle: {
     color: theme.colors.textSecondary,
@@ -518,6 +831,47 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.md,
     fontWeight: theme.typography.weights.semibold,
     marginBottom: theme.spacing.xs,
+  },
+  filterContainer: {
+    paddingBottom: theme.spacing.sm,
+    backgroundColor: theme.colors.background,
+  },
+  filterScrollView: {
+    flexDirection: 'row',
+  },
+  filterScrollContent: {
+    paddingHorizontal: theme.spacing.lg,
+    flexDirection: 'row-reverse',
+  },
+  filterPill: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#E9E9EB',
+    marginLeft: 8,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  filterPillSelected: {
+    backgroundColor: theme.colors.primary,
+  },
+  filterPillText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#6B6B80',
+  },
+  filterPillTextSelected: {
+    color: '#FFFFFF',
+  },
+  emptyFeaturedContainer: {
+    padding: theme.spacing.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyFeaturedText: {
+    color: theme.colors.textSecondary,
+    fontSize: 14,
+    fontWeight: theme.typography.weights.medium,
   },
 });
 
