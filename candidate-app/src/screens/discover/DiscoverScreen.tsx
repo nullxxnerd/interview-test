@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import {
+  Dimensions,
   FlatList,
   Image,
   ImageBackground,
@@ -28,6 +29,8 @@ const dndImage = { uri: 'https://images.unsplash.com/photo-1610890716171-6b1bb98
 const partyGame2 = { uri: 'https://images.unsplash.com/photo-1606167668584-78701c57f13d?w=400' };
 const partyGame3 = { uri: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?w=400' };
 const partyGame4 = { uri: 'https://images.unsplash.com/photo-1585504198199-20277593b94f?w=400' };
+const logoImg = require('../../assets/images/logo_wide.png');
+const { width: screenWidth } = Dimensions.get('window');
 
 export type DiscoverScreenProps = {
   navigation: any;
@@ -44,10 +47,15 @@ export function DiscoverScreen({ navigation }: DiscoverScreenProps): React.React
   const user = useAuthStore((state) => state.user);
 
   const [selectedTag, setSelectedTag] = useState<string>('همه');
+  const [activeSlideIndex, setActiveSlideIndex] = useState<number>(0);
   const [featuredGames, setFeaturedGames] = useState<Game[]>([]);
   const [continueWatching, setContinueWatching] = useState<WatchHistoryItem[]>([]);
   const [categoryGroups, setCategoryGroups] = useState<CategoryGroup[]>([]);
   const [searchResults, setSearchResults] = useState<Game[]>([]);
+
+  useEffect(() => {
+    setActiveSlideIndex(0);
+  }, [selectedTag]);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<ApiError | null>(null);
@@ -274,10 +282,40 @@ export function DiscoverScreen({ navigation }: DiscoverScreenProps): React.React
     );
   };
 
+  const getCategoryIcon = (name: string): keyof typeof Ionicons.glyphMap => {
+    switch (name) {
+      case 'گروهی': return 'people';
+      case 'مهارتی': return 'flash';
+      case 'فکری': return 'bulb';
+      case 'تحرکی': return 'fitness';
+      default: return 'game-controller';
+    }
+  };
+
   const renderCategoryRail = (group: CategoryGroup) => {
     return (
       <View key={group.name} style={styles.sectionContainer}>
-        <Text style={styles.sectionHeader}>{group.label}</Text>
+        <View style={styles.sectionHeaderRow}>
+          <View style={styles.sectionTitleContainer}>
+            <Ionicons name={getCategoryIcon(group.name)} size={18} color={group.color || theme.colors.primary} />
+            <Text style={styles.sectionHeader}>{group.label}</Text>
+          </View>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => {
+              navigation.navigate('CatalogTab', {
+                screen: 'Catalog',
+                params: { category: group.name }
+              });
+            }}
+            style={styles.seeMoreButton}
+            testID={`discover-see-more-${group.name}`}
+          >
+            <Text style={styles.seeMoreText}>مشاهده همه</Text>
+            <Ionicons name="chevron-back" size={14} color={theme.colors.primary} />
+          </TouchableOpacity>
+        </View>
+
         <FlatList
           data={group.games}
           keyExtractor={(item) => item.id}
@@ -289,17 +327,65 @@ export function DiscoverScreen({ navigation }: DiscoverScreenProps): React.React
             const badges = getGameBadges(index);
             const gameImage = display.thumbnail ? { uri: display.thumbnail } : getGameImage(index, badges, null);
 
+            // Mock price options for categories just like featured
+            const priceOptions = ['۳۹,۰۰۰ تومان', '۵۹,۰۰۰ تومان', 'رایگان', '۷۹,۰۰۰ تومان'];
+            const price = priceOptions[index % priceOptions.length];
+
             return (
               <TouchableOpacity
-                activeOpacity={0.8}
+                activeOpacity={0.85}
                 onPress={() => navigateToDetail(item)}
                 style={styles.categoryCard}
                 testID={`discover-category-${group.name}-${item.id}`}
               >
-                <Image source={gameImage} style={styles.categoryImage} resizeMode="cover" />
-                <Text style={styles.categoryCardTitle} numberOfLines={1}>
-                  {display.title}
-                </Text>
+                <View style={styles.categoryImageWrapper}>
+                  <Image source={gameImage} style={styles.categoryImage} resizeMode="cover" />
+                  
+                  {/* Player Count Tag */}
+                  <View style={styles.cardImageBadgeRight}>
+                    <Ionicons name="people" size={10} color="#FFFFFF" style={styles.badgeIconInline} />
+                    <Text style={styles.cardImageBadgeText}>{display.playersLabel}</Text>
+                  </View>
+
+                  {/* Price Tag Overlay */}
+                  <View style={[styles.cardImageBadgeLeft, price === 'رایگان' && styles.priceFreeBadge]}>
+                    <Text style={styles.cardImageBadgeText}>{price}</Text>
+                  </View>
+                </View>
+
+                <View style={styles.categoryCardBody}>
+                  <Text style={styles.categoryCardTitle} numberOfLines={1}>
+                    {display.title}
+                  </Text>
+                  
+                  <View style={styles.categoryCardMeta}>
+                    <Badge
+                      label={display.category}
+                      color={group.color}
+                    />
+                    
+                    {display.difficulty ? (
+                      <View style={styles.difficultyRow}>
+                        <Ionicons name="ribbon" size={12} color={theme.colors.textSecondary} style={styles.badgeIconInline} />
+                        <Text style={styles.difficultyText}>{display.difficulty}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+
+                  <View style={styles.cardBuyButtonRow}>
+                    <View style={[styles.cardBuyButton, price === 'رایگان' && styles.cardWatchButton]}>
+                      <Ionicons
+                        name={price === 'رایگان' ? "play" : "cart"}
+                        size={12}
+                        color="#FFFFFF"
+                        style={styles.buttonIconInline}
+                      />
+                      <Text style={styles.cardBuyButtonText}>
+                        {price === 'رایگان' ? 'تماشا' : 'خرید'}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
               </TouchableOpacity>
             );
           }}
@@ -317,7 +403,7 @@ export function DiscoverScreen({ navigation }: DiscoverScreenProps): React.React
       {/* Premium Header Row */}
       <View style={styles.todayHeader}>
         <View style={styles.todayHeaderRight}>
-          <Text style={styles.todayTitle}>جم‌جویز</Text>
+          <Image source={logoImg} style={styles.logoHeader} resizeMode="contain" />
           <Text style={styles.todaySubtitle}>بازی‌های دورهمی و سنتی</Text>
         </View>
         <TouchableOpacity
@@ -438,30 +524,61 @@ export function DiscoverScreen({ navigation }: DiscoverScreenProps): React.React
                 />
               }
             >
-              {/* Featured Section (Today Card list) */}
+              {/* Featured Section (Today Card Slider) */}
               {filteredFeaturedGames.length > 0 ? (
-                <View style={styles.featuredContainer}>
-                  {filteredFeaturedGames.map((item) => {
-                    const originalIndex = featuredGames.findIndex((g) => g.id === item.id);
-                    const priceOptions = ['۳۹,۰۰۰ تومان', '۵۹,۰۰۰ تومان', '۷۹,۰۰۰ تومان', 'رایگان'];
-                    const price = priceOptions[originalIndex % priceOptions.length];
-                    const isPreOrder = originalIndex % 3 === 1;
-                    const badges = getGameBadges(originalIndex);
-                    const gameImage = getGameImage(originalIndex, badges, item.thumbnail);
+                <View style={styles.sliderSection}>
+                  <FlatList
+                    data={filteredFeaturedGames}
+                    keyExtractor={(item) => item.id}
+                    horizontal
+                    pagingEnabled
+                    showsHorizontalScrollIndicator={false}
+                    inverted
+                    snapToAlignment="center"
+                    decelerationRate="fast"
+                    onMomentumScrollEnd={(event) => {
+                      const slideWidth = event.nativeEvent.layoutMeasurement.width || screenWidth;
+                      const offset = event.nativeEvent.contentOffset.x;
+                      const index = Math.round(offset / slideWidth);
+                      setActiveSlideIndex(index);
+                    }}
+                    renderItem={({ item }) => {
+                      const originalIndex = featuredGames.findIndex((g) => g.id === item.id);
+                      const priceOptions = ['۳۹,۰۰۰ تومان', '۵۹,۰۰۰ تومان', '۷۹,۰۰۰ تومان', 'رایگان'];
+                      const price = priceOptions[originalIndex % priceOptions.length];
+                      const isPreOrder = originalIndex % 3 === 1;
+                      const badges = getGameBadges(originalIndex);
+                      const gameImage = getGameImage(originalIndex, badges, item.thumbnail);
 
-                    return (
-                      <TodayCard
-                        key={item.id}
-                        game={item}
-                        onPress={(g) => navigateToDetail(g)}
-                        price={price}
-                        isPreOrder={isPreOrder}
-                        badges={badges}
-                        image={gameImage}
-                        testID={`discover-featured-${item.id}`}
-                      />
-                    );
-                  })}
+                      return (
+                        <View style={styles.todaySlideWrapper}>
+                          <TodayCard
+                            game={item}
+                            onPress={(g) => navigateToDetail(g)}
+                            price={price}
+                            isPreOrder={isPreOrder}
+                            badges={badges}
+                            image={gameImage}
+                            testID={`discover-featured-${item.id}`}
+                          />
+                        </View>
+                      );
+                    }}
+                  />
+                  {/* Pagination Dots */}
+                  {filteredFeaturedGames.length > 1 && (
+                    <View style={styles.paginationDotsContainer}>
+                      {filteredFeaturedGames.map((_, idx) => (
+                        <View
+                          key={idx}
+                          style={[
+                            styles.paginationDot,
+                            activeSlideIndex === idx && styles.paginationDotActive,
+                          ]}
+                        />
+                      ))}
+                    </View>
+                  )}
                 </View>
               ) : (
                 selectedTag !== 'همه' && (
@@ -474,7 +591,12 @@ export function DiscoverScreen({ navigation }: DiscoverScreenProps): React.React
               {/* Continue Watching Section */}
               {continueWatching.length > 0 ? (
                 <View style={styles.sectionContainer}>
-                  <Text style={styles.sectionHeader}>ادامه تماشا</Text>
+                  <View style={styles.sectionHeaderRow}>
+                    <View style={[styles.sectionTitleContainer, { marginRight: 0 }]}>
+                      <Ionicons name="play-circle-outline" size={20} color={theme.colors.primary} />
+                      <Text style={styles.sectionHeader}>ادامه تماشا</Text>
+                    </View>
+                  </View>
                   <FlatList
                     data={continueWatching}
                     keyExtractor={(item) => item.videoId}
@@ -515,17 +637,16 @@ const styles = StyleSheet.create({
   todayHeaderRight: {
     alignItems: 'flex-end',
   },
-  todayTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: theme.colors.primary,
-    textAlign: 'right',
+  logoHeader: {
+    width: 145,
+    height: 48,
+    alignSelf: 'flex-end',
   },
   todaySubtitle: {
     fontSize: 12,
     fontWeight: '600',
     color: theme.colors.textSecondary,
-    marginTop: 2,
+    marginTop: 4,
     textAlign: 'right',
   },
   avatarButton: {
@@ -697,15 +818,34 @@ const styles = StyleSheet.create({
   sectionContainer: {
     marginTop: theme.spacing.xl,
   },
-  featuredContainer: {
+  sliderSection: {
     marginTop: theme.spacing.md,
+  },
+  todaySlideWrapper: {
+    width: screenWidth,
+  },
+  paginationDotsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: theme.spacing.sm,
+    marginBottom: theme.spacing.md,
+    gap: 6,
+  },
+  paginationDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#D1D1D6',
+  },
+  paginationDotActive: {
+    width: 16,
+    backgroundColor: theme.colors.primary,
   },
   sectionHeader: {
     color: theme.colors.textPrimary,
     fontSize: theme.typography.sizes.lg,
     fontWeight: theme.typography.weights.bold,
-    paddingHorizontal: theme.spacing.lg,
-    marginBottom: theme.spacing.md,
     textAlign: 'right', // RTL
   },
   flatListRTL: {
@@ -786,23 +926,137 @@ const styles = StyleSheet.create({
     marginTop: 2,
     textAlign: 'right', // RTL
   },
+  sectionHeaderRow: {
+    flexDirection: 'row-reverse',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: theme.spacing.lg,
+    marginTop: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
+  },
+  sectionTitleContainer: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 6,
+  },
+  seeMoreButton: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+  },
+  seeMoreText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: theme.colors.primary,
+  },
+  badgeIconInline: {
+    marginLeft: 2,
+  },
+  buttonIconInline: {
+    marginLeft: 4,
+  },
   categoryCard: {
-    width: 140,
+    width: 160,
     marginLeft: theme.spacing.md,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    overflow: 'hidden',
+    marginBottom: theme.spacing.sm,
+  },
+  categoryImageWrapper: {
+    width: '100%',
+    height: 90,
+    position: 'relative',
+    backgroundColor: theme.colors.surfaceElevated,
   },
   categoryImage: {
-    width: 140,
-    height: 80,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.surface,
-    overflow: 'hidden',
+    width: '100%',
+    height: '100%',
+  },
+  cardImageBadgeRight: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  cardImageBadgeLeft: {
+    position: 'absolute',
+    top: 6,
+    left: 6,
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  priceFreeBadge: {
+    backgroundColor: theme.colors.success,
+  },
+  cardImageBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  categoryCardBody: {
+    padding: theme.spacing.sm,
+    alignItems: 'flex-end',
   },
   categoryCardTitle: {
+    color: theme.colors.textPrimary,
+    fontSize: 13,
+    fontWeight: theme.typography.weights.bold,
+    marginBottom: 4,
+    textAlign: 'right',
+  },
+  categoryCardMeta: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 8,
+    width: '100%',
+  },
+  difficultyRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    backgroundColor: '#F0F0F3',
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  difficultyText: {
+    fontSize: 10,
+    fontWeight: '600',
     color: theme.colors.textSecondary,
-    fontSize: theme.typography.sizes.sm,
-    fontWeight: theme.typography.weights.medium,
-    marginTop: theme.spacing.xs,
-    textAlign: 'right', // RTL
+  },
+  cardBuyButtonRow: {
+    width: '100%',
+    alignItems: 'stretch',
+  },
+  cardBuyButton: {
+    backgroundColor: theme.colors.primary,
+    borderRadius: theme.radius.sm,
+    paddingVertical: 6,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+  },
+  cardWatchButton: {
+    backgroundColor: theme.colors.accent,
+  },
+  cardBuyButtonText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
   },
   searchList: {
     padding: theme.spacing.lg,

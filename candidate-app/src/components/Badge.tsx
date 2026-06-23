@@ -8,14 +8,16 @@ export type BadgeProps = {
   textColor?: string;
 };
 
-export function Badge({ label }: BadgeProps): React.ReactElement {
+export function Badge({ label, color, textColor }: BadgeProps): React.ReactElement {
   // Configured with soft gray background and dark text for readability,
-  // matching "badges should have gray background and darktext"
-  const bg = '#EAEAEF'; // Soft premium gray
-  const tc = theme.colors.textPrimary; // Near-black dark text
+  // or a premium soft tinted background if a custom color is provided.
+  const isHex = color?.startsWith('#');
+  const bg = isHex ? `${color}1A` : (color || '#EAEAEF'); // 10% opacity for hex color
+  const tc = textColor || (isHex ? color : (color ? '#FFFFFF' : theme.colors.textPrimary));
+  const bc = isHex ? `${color}33` : (color ? 'transparent' : '#D2D2D9'); // 20% opacity for hex border
 
   return (
-    <View style={[styles.badge, { backgroundColor: bg }]} testID="badge-container">
+    <View style={[styles.badge, { backgroundColor: bg, borderColor: bc }]} testID="badge-container">
       <Text style={[styles.text, { color: tc }]}>{label}</Text>
     </View>
   );
@@ -30,7 +32,6 @@ const styles = StyleSheet.create({
     marginRight: theme.spacing.xs,
     marginBottom: theme.spacing.xs,
     borderWidth: 1,
-    borderColor: '#D2D2D9',
   },
   text: {
     fontSize: 11,
@@ -39,3 +40,4 @@ const styles = StyleSheet.create({
 });
 
 export default Badge;
+

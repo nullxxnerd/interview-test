@@ -50,9 +50,8 @@ const NATURAL_ANIMATION = {
 };
 
 export type CatalogScreenProps = {
-  navigation?: {
-    navigate: (screen: string, params?: Record<string, unknown>) => void;
-  };
+  navigation?: any;
+  route?: any;
 };
 
 type PlayerFilterOption = 'all' | '2' | '3-4' | '5+';
@@ -110,7 +109,7 @@ function normalizeListResult(result: Paginated<Game> | Game[]): {
   return { items, total };
 }
 
-export function CatalogScreen({ navigation }: CatalogScreenProps): React.ReactElement {
+export function CatalogScreen({ navigation, route }: CatalogScreenProps): React.ReactElement {
   const [items, setItems] = useState<Game[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<ApiError | null>(null);
@@ -128,10 +127,21 @@ export function CatalogScreen({ navigation }: CatalogScreenProps): React.ReactEl
   const [selectedPlayers, setSelectedPlayers] = useState<PlayerFilterOption>('all');
   const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyFilterOption>('all');
 
+  // Listen for navigation category parameters
+  const routeCategory = route?.params?.category;
+  useEffect(() => {
+    if (routeCategory) {
+      setSelectedCategory(routeCategory);
+      // Clean up parameter so it doesn't get locked if user switches manually
+      navigation?.setParams({ category: undefined });
+    }
+  }, [routeCategory, navigation]);
+
   const toggleFilters = () => {
     LayoutAnimation.configureNext(NATURAL_ANIMATION);
     setShowFilters(!showFilters);
   };
+
 
   const loadFirstPage = useCallback(async (query = '', isRefresh = false) => {
     if (isRefresh) {
